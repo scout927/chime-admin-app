@@ -152,63 +152,87 @@
 				class="calendar-scroll"
 				:style="{ height: timelineHeight + 'px' }"
 			>
-				<view
-					class="calendar-timeline"
-					:style="{ height: (layout.endHour - layout.startHour) * 112 + 'rpx' }"
-				>
+				<view class="calendar-timeline-inset">
 					<view
-						v-for="hour in hours"
-						:key="hour"
-						:id="'calendar-hour-' + hour"
-						class="calendar-hour"
-						:style="{ top: (hour - layout.startHour) * 112 + 'rpx' }"
-						><text>{{ String(hour).padStart(2, "0") }}:00</text><view
-					/></view>
-					<view
-						v-for="hour in halfHours"
-						:key="hour"
-						class="calendar-half"
-						:style="{ top: (hour - layout.startHour + 0.5) * 112 + 'rpx' }"
-					/>
-					<view class="calendar-blank-slots"
-						><button
-							v-for="slot in slots"
-							:key="slot"
-							:style="{ top: ((slot - layout.startHour * 60) / 60) * 112 + 'rpx' }"
-							:aria-label="'新增' + minuteText(slot) + '的预约'"
-							@tap="create(minuteText(slot))"
-					/></view>
-					<view class="calendar-events"
-						><button
-							v-for="item in layout.items"
-							:key="item.row.id"
-							class="calendar-event"
-							:class="[
-								'is-' + item.row.projectColor,
-								{ compact: item.end - item.start < 60 },
-							]"
-							:style="eventStyle(item)"
-							:aria-label="
-								item.row.customerName +
-								'，' +
-								item.row.projectName +
-								'，' +
-								appointmentTime(item.row, selected)
-							"
-							@tap.stop="detail(item.row)"
-						>
-							<text>{{ item.row.customerName }}</text
-							><text>{{ item.row.projectName }}</text
-							><text>{{ appointmentTime(item.row, selected) }}</text>
-						</button></view
+						class="calendar-timeline"
+						:style="{ height: (layout.endHour - layout.startHour) * 112 + 'rpx' }"
 					>
-					<view
-						v-if="nowMinute !== null"
-						class="calendar-now"
-						:style="{ top: (nowMinute / 60 - layout.startHour) * 112 + 'rpx' }"
-						><text>{{ minuteText(nowMinute) }}</text
-						><view
-					/></view>
+						<view
+							v-for="hour in hours"
+							:key="'anchor-' + hour"
+							:id="'calendar-hour-' + hour"
+							class="calendar-hour-anchor"
+							:style="{ top: (hour - layout.startHour) * 112 - 24 + 'rpx' }"
+						/>
+						<view
+							v-for="hour in hours"
+							:key="hour"
+							class="calendar-hour"
+							:style="{ top: (hour - layout.startHour) * 112 + 'rpx' }"
+							><text>{{ String(hour).padStart(2, "0") }}:00</text><view
+						/></view>
+						<view
+							v-for="hour in halfHours"
+							:key="hour"
+							class="calendar-half"
+							:style="{ top: (hour - layout.startHour + 0.5) * 112 + 'rpx' }"
+						/>
+						<view class="calendar-blank-slots"
+							><button
+								v-for="slot in slots"
+								:key="slot"
+								:style="{
+									top: ((slot - layout.startHour * 60) / 60) * 112 + 'rpx',
+								}"
+								:aria-label="'新增' + minuteText(slot) + '的预约'"
+								@tap="create(minuteText(slot))"
+						/></view>
+						<view class="calendar-events"
+							><button
+								v-for="item in layout.items"
+								:key="item.row.id"
+								class="calendar-event"
+								:class="[
+									'is-' + item.row.projectColor,
+									{
+										compact: item.end - item.start < 90,
+										short:
+											item.end - item.start >= 45 &&
+											item.end - item.start < 60,
+										'ultra-compact': item.end - item.start < 45,
+									},
+								]"
+								:style="eventStyle(item)"
+								:aria-label="
+									item.row.customerName +
+									'，' +
+									item.row.projectName +
+									'，' +
+									appointmentTime(item.row, selected)
+								"
+								@tap.stop="detail(item.row)"
+							>
+								<view class="calendar-event__header">
+									<text class="calendar-event__name">{{
+										item.row.customerName
+									}}</text>
+									<text class="calendar-event__project">{{
+										item.row.projectName
+									}}</text>
+								</view>
+								<text class="calendar-event__time">{{
+									appointmentTime(item.row, selected)
+								}}</text>
+							</button></view
+						>
+						<view
+							v-if="nowMinute !== null"
+							class="calendar-now"
+							:style="{ top: (nowMinute / 60 - layout.startHour) * 112 + 'rpx' }"
+							><text>{{ minuteText(nowMinute) }}</text
+							><view
+						/></view>
+					</view>
 				</view>
 			</scroll-view>
 			<text class="calendar-hint">全天 00:00–24:00，上下滑动查看；点空白时段新增</text>
@@ -287,7 +311,9 @@ const dates = computed(() =>
 const activeDate = computed(() =>
 	selected.value.slice(0, 7) === visible.value.slice(0, 7) ? selected.value : "",
 );
-const daily = computed(() => (activeDate.value ? appointmentsOn(rows.value, activeDate.value) : []));
+const daily = computed(() =>
+	activeDate.value ? appointmentsOn(rows.value, activeDate.value) : [],
+);
 const dateRows = computed(() =>
 	Object.fromEntries(
 		dates.value.map((date) => [
@@ -335,9 +361,9 @@ function minuteText(minute: number) {
 function eventStyle(item: ReturnType<typeof timelineLayout>["items"][number]) {
 	return {
 		top: (item.start / 60 - layout.value.startHour) * 112 + "rpx",
-		height: Math.max(36, ((item.end - item.start) / 60) * 112 - 6) + "rpx",
+		height: Math.max(36, ((item.end - item.start) / 60) * 112 - 12) + "rpx",
 		left: `calc(${(item.column / item.columns) * 100}% + 8rpx)`,
-		width: `calc(${100 / item.columns}% - 12rpx)`,
+		width: `calc(${100 / item.columns}% - 20rpx)`,
 	};
 }
 async function load() {
@@ -440,7 +466,8 @@ function touchEnd(e: any) {
 		dy = e.changedTouches[0].clientY - touchY;
 	if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) {
 		const direction = dx > 0 ? -1 : 1;
-		if (view.value === "day") selectDate(addDays(activeDate.value || visible.value, direction * 7));
+		if (view.value === "day")
+			selectDate(addDays(activeDate.value || visible.value, direction * 7));
 		else moveMonth(direction);
 	}
 }
@@ -728,9 +755,18 @@ onUnmounted(() => {
 	width: calc(100% + 76rpx);
 	margin-left: -38rpx;
 }
+.calendar-timeline-inset {
+	padding: 24rpx 0 30rpx;
+}
 .calendar-timeline {
 	position: relative;
-	margin: 20rpx 0 30rpx;
+}
+// 滚动位置略高于刻度，避免居中的时间标签被视口裁切。
+.calendar-hour-anchor {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	pointer-events: none;
 }
 .calendar-hour {
 	position: absolute;
@@ -741,6 +777,7 @@ onUnmounted(() => {
 	box-sizing: border-box;
 	> text {
 		position: absolute;
+		top: 0;
 		left: 10rpx;
 		width: 96rpx;
 		text-align: center;
@@ -796,26 +833,70 @@ onUnmounted(() => {
 	gap: 6rpx;
 	text {
 		width: 100%;
+		flex-shrink: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		line-height: 1.4;
 		font-size: 25rpx;
 	}
-	text:first-child {
+	.calendar-event__header {
+		display: flex;
+		align-items: baseline;
+		flex-shrink: 0;
+		width: 100%;
+		min-width: 0;
+		gap: 12rpx;
+	}
+	.calendar-event__name {
+		flex: 0 1 auto;
+		min-width: 0;
+		width: auto;
 		font-size: 29rpx;
 		font-weight: 700;
 	}
-	text:last-child {
+	.calendar-event__project {
+		flex: 0 1 auto;
+		min-width: 0;
+		width: auto;
+		max-width: 45%;
+	}
+	.calendar-event__time {
 		font-size: 21rpx;
 	}
 	&.compact {
-		padding: 3rpx 10rpx;
-		gap: 0;
-		text {
-			font-size: 21rpx;
+		padding: 14rpx 16rpx;
+		gap: 4rpx;
+		.calendar-event__header {
+			align-items: center;
 		}
-		text:last-child {
+		.calendar-event__name {
+			font-size: 25rpx;
+			line-height: 32rpx;
+		}
+		.calendar-event__project {
+			font-size: 22rpx;
+			line-height: 32rpx;
+		}
+		.calendar-event__time {
+			line-height: 28rpx;
+		}
+		&.short {
+			padding: 4rpx 12rpx;
+			gap: 2rpx;
+		}
+	}
+	&.ultra-compact {
+		padding: 3rpx 10rpx;
+		.calendar-event__name {
+			font-size: 22rpx;
+			line-height: 28rpx;
+		}
+		.calendar-event__project {
+			font-size: 20rpx;
+			line-height: 28rpx;
+		}
+		.calendar-event__time {
 			display: none;
 		}
 	}

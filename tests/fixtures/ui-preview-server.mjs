@@ -227,7 +227,7 @@ const failures = new Map();
 const appointmentDate = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
 const appointmentProjects = [
 	{ id: 1, code: "lash", name: "美睫", color: "purple", durationMinutes: 120 },
-	{ id: 2, code: "brow", name: "纹绣", color: "gold", durationMinutes: 120 },
+	{ id: 2, code: "brow", name: "纹绣", color: "gold", durationMinutes: 180 },
 	{ id: 3, code: "removal", name: "洗眉", color: "green", durationMinutes: 120 },
 ];
 const appointments = [

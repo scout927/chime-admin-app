@@ -64,14 +64,13 @@
 			<view class="qm-panel appointment-panel">
 				<view class="qm-field"
 					><text class="qm-label">预约日期 <text class="qm-required">*</text></text
-					><picker
-						mode="date"
-						:value="form.date"
+					><button
+						class="appointment-select"
 						:disabled="saving"
-						@change="changeDate($event.detail.value)"
-						><view class="appointment-select"
-							><text>{{ dateLabel(form.date, true) }}</text
-							><image src="/static/business/v53/select-chevron.svg" /></view></picker
+						aria-label="选择预约日期"
+						@tap="openDate('start')"
+						><text>{{ dateLabel(form.date, true) }}</text
+						><image src="/static/business/v53/select-chevron.svg" /></button
 				></view>
 				<view class="appointment-time-pair">
 					<view class="qm-field"
@@ -99,16 +98,13 @@
 					><text class="appointment-duration__badge">{{ duration }}</text
 					><text>结束时间自动带出，可调整</text></view
 				>
-				<picker
-					mode="date"
-					:value="form.endDate"
-					:start="form.date"
+				<button
+					class="appointment-end-date"
 					:disabled="saving"
-					@change="form.endDate = $event.detail.value"
-					><view class="appointment-end-date" role="button" aria-label="调整结束日期"
-						>结束日期：{{ form.endDate
-						}}{{ form.endDate === form.date ? "（同日）" : "" }}<text>调整</text></view
-					></picker
+					aria-label="调整结束日期"
+					@tap="openDate('end')"
+					>结束日期：{{ form.endDate
+					}}{{ form.endDate === form.date ? "（同日）" : "" }}<text>调整</text></button
 				>
 			</view>
 			<view class="qm-panel appointment-panel"
@@ -138,16 +134,21 @@
 				:key="p.id"
 				class="appointment-project"
 				:class="{ selected: form.projectId === p.id }"
-				@tap="
-					form.projectId = p.id;
-					projectVisible = false;
-				"
+				@tap="selectProject(p)"
 			>
 				<view class="appointment-project__dot" :class="'is-' + p.color" /><view
 					><text>{{ p.name }}</text
 					><text>默认 {{ p.durationMinutes / 60 }} 小时</text></view
 				><image v-if="form.projectId === p.id" src="/static/business/v53/check.svg" />
 			</button>
+		</qm-sheet>
+		<qm-sheet v-model="dateVisible" :title="dateField === 'start' ? '选择预约日期' : '选择结束日期'" :busy="saving">
+			<qm-date-calendar
+				v-if="dateVisible"
+				v-model="dateValue"
+				:min-date="dateField === 'end' ? form.date : undefined"
+			/>
+			<template #footer><qm-button :disabled="saving" @click="confirmDate">确定</qm-button></template>
 		</qm-sheet>
 		<qm-sheet v-model="timeVisible" :title="timeField === 'start' ? '开始时间' : '结束时间'">
 			<text class="qm-muted appointment-time-date">{{
@@ -201,6 +202,7 @@ import {
 import QmPage from "./components/qm-page.vue";
 import QmButton from "./components/qm-button.vue";
 import QmSheet from "./components/qm-sheet.vue";
+import QmDateCalendar from "./components/qm-date-calendar.vue";
 const { router } = useCool(),
 	service = new AppointmentService();
 const form = reactive(newAppointmentForm()),
@@ -222,6 +224,9 @@ declare const wx: {
 	}) => void;
 };
 const projectVisible = ref(false),
+	dateVisible = ref(false),
+	dateField = ref<"start" | "end">("start"),
+	dateValue = ref(form.date),
 	timeVisible = ref(false),
 	timeField = ref<"start" | "end">("start"),
 	timeValue = ref([13, 0]);
@@ -246,17 +251,38 @@ const duration = computed(() =>
 );
 const pickedTime = computed(() => timeValue.value.map((n) => String(n).padStart(2, "0")).join(":"));
 const previewEnd = computed(() => {
-	const e = addMinutes(form.date, pickedTime.value);
+	const e = addMinutes(form.date, pickedTime.value, project.value?.durationMinutes);
 	return timeLabel(e.date + " " + e.time, form.date);
 });
 function resetEnd() {
-	const e = addMinutes(form.date, form.start);
+	const e = addMinutes(form.date, form.start, project.value?.durationMinutes);
 	form.endDate = e.date;
 	form.end = e.time;
+}
+function selectProject(value: AppointmentProject) {
+	form.projectId = value.id;
+	projectVisible.value = false;
+	resetEnd();
 }
 function changeDate(value: string) {
 	form.date = value;
 	resetEnd();
+}
+function openDate(field: "start" | "end") {
+	if (saving.value) return;
+	dateField.value = field;
+	dateValue.value = field === "start" ? form.date : form.endDate;
+	dateVisible.value = true;
+}
+function confirmDate() {
+	if (saving.value) return;
+	if (dateField.value === "start") {
+		if (dateValue.value !== form.date) changeDate(dateValue.value);
+	} else {
+		if (dateValue.value < form.date) return;
+		form.endDate = dateValue.value;
+	}
+	dateVisible.value = false;
 }
 function openTime(field: "start" | "end") {
 	timeField.value = field;
@@ -515,6 +541,7 @@ onLoad((q) => {
 	color: var(--qm-brand);
 }
 .appointment-end-date {
+	width: 100%;
 	margin-top: 12rpx;
 	min-height: 60rpx;
 	display: flex;
