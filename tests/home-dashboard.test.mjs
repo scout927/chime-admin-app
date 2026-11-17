@@ -94,6 +94,22 @@ test("invalid data is rejected rather than displayed as business zeros", () => {
 	);
 });
 
+test("receipt statistics accept decimals and remain compatible with older servers", () => {
+	assert.doesNotThrow(() => validateDashboardSummary(summary()));
+	for (const value of [0, 12.34, "1280.00"])
+		assert.doesNotThrow(() => validateDashboardSummary(summary({ todayReceiptAmount: value, monthReceiptAmount: value })));
+	for (const value of [null, -1, NaN, Infinity, "", "x", true])
+		assert.throws(() => validateDashboardSummary(summary({ todayReceiptAmount: value })));
+});
+
+test("monthly opened card counts accept zero and counts while supporting older servers", () => {
+	assert.doesNotThrow(() => validateDashboardSummary(summary()));
+	for (const value of [0, 1, 6])
+		assert.doesNotThrow(() => validateDashboardSummary(summary({ monthOpenedCardCount: value })));
+	for (const value of [null, -1, 1.5, NaN, Infinity, "6", true])
+		assert.throws(() => validateDashboardSummary(summary({ monthOpenedCardCount: value })));
+});
+
 test("zero and single-point charts have finite coordinates and no artificial upward trend", () => {
 	const zero = trendGeometry([0, 0, 0]);
 	assert.match(zero.path, /^M 4 116 L 163 116 L 322 116$/);

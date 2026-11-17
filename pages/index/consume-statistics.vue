@@ -73,7 +73,7 @@
 				<view class="records-item-heading"
 					><text>{{ name(row) }}</text
 					><text :class="{ 'records-deduct': row.cardAccountId }">{{
-						row.cardAccountId ? "−" + row.consumeTimes + " 次" : "已记录"
+						row.cardAccountId ? "−" + row.consumeTimes + " 次" : row.receiptAmount == null ? "金额未记录" : formatReceiptAmount(row.receiptAmount)
 					}}</text></view
 				><text class="records-item-desc">{{ row.cardName || row.consumeType }}</text
 				><text class="records-item-time">{{ formatTime(row.consumeTime) }}</text>
@@ -108,6 +108,7 @@ import { onShow, onLoad, onReachBottom, onPullDownRefresh } from "@dcloudio/uni-
 import dayjs from "dayjs";
 import { useCool } from "/@/cool";
 import Service from "../../service/member/consume-record";
+import { formatReceiptAmount } from "./utils/receipt-amount";
 import QmPage from "./components/qm-page.vue";
 import QmButton from "./components/qm-button.vue";
 import QmTabs from "./components/qm-tabs.vue";

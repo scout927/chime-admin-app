@@ -30,6 +30,14 @@ export function validateDashboardSummary(data: MemberDashboardSummary) {
 	if (
 		!data ||
 		counters.some((key) => !Number.isSafeInteger(data[key]) || data[key] < 0) ||
+		(data.monthOpenedCardCount !== undefined &&
+			(!Number.isSafeInteger(data.monthOpenedCardCount) || data.monthOpenedCardCount < 0)) ||
+		![data.todayReceiptAmount, data.monthReceiptAmount].every(
+			(value) => value === undefined || (
+				(typeof value === "number" || (typeof value === "string" && /^\d+(\.\d{1,2})?$/.test(value))) &&
+				Number.isFinite(Number(value)) && Number(value) >= 0
+			),
+		) ||
 		!Array.isArray(data.monthlyConsumeRecordCounts) ||
 		data.monthlyConsumeRecordCounts.some(
 			(item) =>

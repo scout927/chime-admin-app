@@ -12,8 +12,11 @@ export type MemberDashboardMonthlyCount = {
 
 export type MemberDashboardSummary = {
 	statisticsDate?: string;
+	todayReceiptAmount?: number | string;
+	monthReceiptAmount?: number | string;
 	totalMemberCount: number;
 	todayNewMemberCount: number;
+	monthOpenedCardCount?: number;
 	todayConsumeRecordCount: number;
 	yesterdayConsumeRecordCount: number;
 	weekConsumeRecordCount: number;

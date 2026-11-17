@@ -349,6 +349,13 @@ function applyConsume(b, old) {
 		remainTimesAfter: next?.remainTimes,
 	};
 }
+function receiptTotal(prefix) {
+	const cardCents = cards.filter((card) => card.createTime?.startsWith(prefix))
+		.reduce((sum, card) => sum + Math.round(Number(card.price || 0) * 100), 0);
+	const guestCents = records.filter((record) => !record.cardAccountId && record.consumeTime?.startsWith(prefix))
+		.reduce((sum, record) => sum + Math.round(Number(record.receiptAmount || 0) * 100), 0);
+	return ((cardCents + guestCents) / 100).toFixed(2);
+}
 function api(path, b, q) {
 	if (path === "/admin/appointment/project/list") return appointmentProjects;
 	if (path.startsWith("/admin/appointment/schedule/")) {
@@ -424,11 +431,14 @@ function api(path, b, q) {
 			statisticsDate: "2026-10-20",
 			totalMemberCount: 3,
 			todayNewMemberCount: 0,
+			monthOpenedCardCount: cards.filter((card) => card.createTime?.slice(0, 7) === now.slice(0, 7)).length,
 			todayConsumeRecordCount: records.filter((r) => r.consumeTime.startsWith("2026-10-20"))
 				.length,
 			yesterdayConsumeRecordCount: 1,
 			weekConsumeRecordCount: records.length,
 			monthConsumeRecordCount: records.length,
+			todayReceiptAmount: receiptTotal("2026-10-20"),
+			monthReceiptAmount: receiptTotal("2026-10"),
 			lowBalanceCardCount: 1,
 			expiringCardCount: 0,
 			inactiveMemberCount: 1,
@@ -604,6 +614,7 @@ function api(path, b, q) {
 				customerRemark: b.remark,
 				consumeType: b.consumeType,
 				consumeTime: b.consumeTime,
+				receiptAmount: b.receiptAmount ?? old?.receiptAmount ?? null,
 				remark: b.consumeRemark,
 			};
 			if (action === "updateGuestConsume") Object.assign(requireRow(records, b.id), row);

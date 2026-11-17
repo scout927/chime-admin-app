@@ -38,6 +38,11 @@
 						></view
 					></view
 				>
+				<view class="home-receipts">
+					<view><text>今日实收</text><text>{{ loaded && summary.todayReceiptAmount != null ? formatReceiptAmount(summary.todayReceiptAmount) : "—" }}</text></view>
+					<view><text>本月实收</text><text>{{ loaded && summary.monthReceiptAmount != null ? formatReceiptAmount(summary.monthReceiptAmount) : "—" }}</text></view>
+				</view>
+				<text class="home-receipts-hint">开卡金额 + 散客实收，未记录金额不计入</text>
 			</view>
 			<view v-if="error" class="qm-error" role="alert"
 				>{{ error
@@ -165,6 +170,7 @@ import dayjs from "dayjs";
 import { useCool, useStore } from "/@/cool";
 import DashboardService, { type MemberDashboardSummary } from "../../service/member/dashboard";
 import RecordService from "../../service/member/consume-record";
+import { formatReceiptAmount } from "./utils/receipt-amount";
 import {
 	businessDate,
 	consumeComparison,
@@ -222,9 +228,9 @@ const metrics = computed(() => [
 		unit: "笔",
 	},
 	{
-		label: "首次开卡",
-		value: loaded.value ? summary.value.todayNewMemberCount : "—",
-		unit: "人",
+		label: "本月开卡",
+		value: loaded.value ? (summary.value.monthOpenedCardCount ?? "—") : "—",
+		unit: "张",
 	},
 	{ label: "已开卡会员", value: loaded.value ? summary.value.totalMemberCount : "—", unit: "人" },
 	{
@@ -410,6 +416,31 @@ onPullDownRefresh(async () => {
 			color: #e8d4aa;
 		}
 	}
+}
+.home-receipts {
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 24rpx;
+	margin-top: 28rpx;
+	padding-top: 24rpx;
+	border-top: 1px solid rgba(232, 212, 170, 0.3);
+	text { display: block; font-size: 23rpx; }
+	text + text {
+		margin-top: 8rpx;
+		font-size: 36rpx;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+		overflow-wrap: anywhere;
+	}
+}
+.home-receipts-hint {
+	position: relative;
+	display: block;
+	margin-top: 16rpx;
+	font-size: 21rpx;
+	color: #e8d4aa;
+	line-height: 1.6;
 }
 .home-section-title {
 	display: flex;

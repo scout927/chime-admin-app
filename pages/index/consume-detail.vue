@@ -17,6 +17,8 @@
 				><view class="qm-kv"
 					><text>消费时间</text
 					><text>{{ row.consumeTime?.slice(0, 16) || "未记录" }}</text></view
+				><view v-if="!row.cardAccountId" class="qm-kv"
+					><text>实收金额</text><text>{{ formatReceiptAmount(row.receiptAmount) }}</text></view
 				></view
 			>
 			<view class="qm-panel"
@@ -106,6 +108,7 @@ import Service from "../../service/member/consume-record";
 import QmPage from "./components/qm-page.vue";
 import QmButton from "./components/qm-button.vue";
 import QmConfirm from "./components/qm-confirm.vue";
+import { formatReceiptAmount } from "./utils/receipt-amount";
 const { router } = useCool(),
 	service = new Service();
 const id = ref(0),
