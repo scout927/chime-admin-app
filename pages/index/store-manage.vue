@@ -1,81 +1,53 @@
 <template>
-	<cl-page status-bar-background="#fff" :background-color="pageBackground">
-		<view class="page-store">
-			<!-- 顶部导航（白底） -->
-			<view class="page-nav">
-				<view class="page-nav__btn" @tap="back">
-					<cl-icon name="arrow-left" :size="32" color="#5a5365" />
-				</view>
-				<text class="page-nav__title">门店管理</text>
-				<view class="page-nav__btn" @tap="openMore">
-					<text class="page-nav__more">···</text>
-				</view>
+	<qm-page title="门店管理">
+		<template #right>
+			<button class="qm-inline" aria-label="更多操作" @tap="openMore">更多</button>
+		</template>
+		<view class="qm-panel store-stats">
+			<view>
+				<text class="store-stats__num">{{ stats.total }}</text>
+				<text class="store-stats__label">门店总数</text>
 			</view>
-			<view class="page-nav__hairline"></view>
-
-			<!-- 统计卡 -->
-			<view class="store-stats">
-				<view class="store-stats__item">
-					<text class="store-stats__num is-violet">{{ stats.total }}</text>
-					<text class="store-stats__label">门店总数</text>
-				</view>
-				<view class="store-stats__divider"></view>
-				<view class="store-stats__item">
-					<text class="store-stats__num is-green">{{ stats.open }}</text>
-					<text class="store-stats__label">营业中</text>
-				</view>
-				<view class="store-stats__divider"></view>
-				<view class="store-stats__item">
-					<text class="store-stats__num is-orange">{{ stats.expired }}</text>
-					<text class="store-stats__label">已到期</text>
-				</view>
+			<view>
+				<text class="store-stats__num is-open">{{ stats.open }}</text>
+				<text class="store-stats__label">营业中</text>
 			</view>
-
-			<!-- 门店卡列表 -->
-			<view
-				v-for="store in stores"
-				:key="store.id"
-				class="store-card"
-			>
-				<view class="store-card__head">
-					<view class="store-card__logo" :class="`is-${store.tone}`">
-						<text>{{ store.logoText }}</text>
-					</view>
-					<view class="store-card__info">
-						<text class="store-card__name">{{ store.name }}</text>
-						<text class="store-card__addr">{{ store.address }}</text>
-						<text class="store-card__expiry">{{ store.expiryText }}</text>
-					</view>
-					<view class="store-card__badge" :class="`is-${store.status}`">
-						{{ store.statusLabel }}
-					</view>
-				</view>
-				<view class="store-card__actions">
-					<view class="store-card__btn is-violet" @tap="switchStore(store)">切换门店</view>
-					<view class="store-card__btn is-gray" @tap="editStore(store)">编辑资料</view>
-					<view class="store-card__btn is-primary" @tap="renewStore(store)">
-						{{ store.status === "expired" ? "立即续期" : "续期服务" }}
-					</view>
-				</view>
-			</view>
-
-			<!-- 新增门店 -->
-			<view class="store-add" @tap="addStore">
-				<text class="store-add__text">+ 新增门店</text>
+			<view>
+				<text class="store-stats__num is-expired">{{ stats.expired }}</text>
+				<text class="store-stats__label">已到期</text>
 			</view>
 		</view>
-	</cl-page>
+		<view v-for="store in stores" :key="store.id" class="qm-panel store-card">
+			<view class="qm-identity">
+				<view class="qm-avatar" :class="{ 'is-warm': store.tone === 'orange' }">{{ store.logoText }}</view>
+				<view class="store-card__info">
+					<text class="qm-identity__name">{{ store.name }}</text>
+					<text class="qm-identity__meta">{{ store.address }}</text>
+				</view>
+				<text class="qm-tag" :class="store.status === 'open' ? 'is-success' : 'is-warning'">
+					{{ store.statusLabel }}
+				</text>
+			</view>
+			<text class="store-card__expiry">{{ store.expiryText }}</text>
+			<view class="qm-pair store-card__actions">
+				<qm-button variant="secondary" @click="switchStore(store)">切换门店</qm-button>
+				<qm-button variant="secondary" @click="editStore(store)">编辑资料</qm-button>
+				<qm-button @click="renewStore(store)">{{ store.status === "expired" ? "立即续期" : "续期服务" }}</qm-button>
+			</view>
+		</view>
+		<qm-button variant="secondary" @click="addStore">＋ 新增门店</qm-button>
+	</qm-page>
 </template>
 
 <script lang="ts" setup>
 import { reactive, ref } from "vue";
 import { useCool } from "/@/cool";
 import { useUi } from "/$/cool-ui";
+import QmPage from "./components/qm-page.vue";
+import QmButton from "./components/qm-button.vue";
 
 const { router } = useCool();
 const ui = useUi();
-
-const pageBackground = "#f7f7fb";
 
 type Tone = "violet" | "orange";
 type Status = "open" | "expired";
@@ -118,10 +90,6 @@ const stores = ref<StoreItem[]>([
 	},
 ]);
 
-function back() {
-	router.back();
-}
-
 function openMore() {
 	ui.showTips("更多操作即将上线");
 }
@@ -147,223 +115,60 @@ function addStore() {
 </script>
 
 <style lang="scss" scoped>
-.page-store {
-	min-height: 100vh;
-	padding-bottom: 60rpx;
-	box-sizing: border-box;
-}
-
-/* ── 顶部导航（白底） ───────────────────── */
-.page-nav {
-	display: flex;
-	align-items: center;
-	gap: 20rpx;
-	height: 104rpx;
-	padding: 0 24rpx;
-	background: #ffffff;
-}
-
-.page-nav__btn {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: 64rpx;
-	height: 64rpx;
-	border-radius: 18rpx;
-	background: #f5f2f7;
-}
-
-.page-nav__more {
-	font-size: 26rpx;
-	font-weight: 800;
-	letter-spacing: 2rpx;
-	color: #5a5365;
-}
-
-.page-nav__title {
-	flex: 1;
-	text-align: center;
-	font-size: 32rpx;
-	font-weight: 800;
-	color: #26232c;
-}
-
-.page-nav__hairline {
-	height: 1rpx;
-	background: #f2eff4;
-}
-
-/* ── 统计卡 ───────────────────────────── */
 .store-stats {
-	display: flex;
-	align-items: center;
-	margin: 24rpx 24rpx 0;
-	padding: 30rpx 0;
-	border-radius: 28rpx;
-	background: #ffffff;
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	padding: 24rpx 0;
+	text-align: center;
+	background: var(--qm-lilac);
+	> view + view {
+		border-left: 1px solid #dfd3ef;
+	}
 }
-
-.store-stats__item {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	flex: 1;
-	gap: 8rpx;
-}
-
 .store-stats__num {
-	font-size: 40rpx;
-	font-weight: 800;
-
-	&.is-violet {
-		color: #6e44f5;
+	display: block;
+	font-size: 42rpx;
+	font-weight: 650;
+	line-height: 1.25;
+	color: var(--qm-brand);
+	font-variant-numeric: tabular-nums;
+	&.is-open {
+		color: var(--qm-success);
 	}
-
-	&.is-green {
-		color: #20b875;
-	}
-
-	&.is-orange {
-		color: #f59e0b;
+	&.is-expired {
+		color: var(--qm-warning);
 	}
 }
-
-.store-stats__label {
+.store-stats__label,
+.store-card__expiry {
+	color: var(--qm-muted);
 	font-size: 24rpx;
-	color: #8c8794;
 }
-
-.store-stats__divider {
-	width: 1rpx;
-	height: 56rpx;
-	background: #f2eff4;
-}
-
-/* ── 门店卡 ───────────────────────────── */
 .store-card {
-	margin: 24rpx 24rpx 0;
-	padding: 30rpx 28rpx;
-	border-radius: 28rpx;
-	background: #ffffff;
-}
-
-.store-card__head {
-	display: flex;
-	align-items: center;
-	gap: 20rpx;
-}
-
-.store-card__logo {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: 88rpx;
-	height: 88rpx;
-	border-radius: 24rpx;
-
-	&.is-violet {
-		background: linear-gradient(145deg, #8158fc, #6841ec);
+	.qm-avatar {
+		width: 72rpx;
+		height: 72rpx;
 	}
-
-	&.is-orange {
-		background: #fef3e2;
-
-		text {
-			color: #f59e0b;
-		}
+	.qm-avatar.is-warm {
+		background: var(--qm-warning-bg);
+		color: var(--qm-warning);
 	}
-
-	text {
-		font-size: 34rpx;
-		font-weight: 800;
-		color: #ffffff;
+	.qm-identity__name,
+	.qm-identity__meta {
+		overflow-wrap: anywhere;
 	}
 }
-
 .store-card__info {
-	display: flex;
-	flex-direction: column;
-	gap: 6rpx;
 	flex: 1;
 	min-width: 0;
 }
-
-.store-card__name {
-	font-size: 30rpx;
-	font-weight: 800;
-	color: #26232c;
-}
-
-.store-card__addr,
 .store-card__expiry {
-	font-size: 24rpx;
-	color: #8c8794;
+	display: block;
+	margin: 18rpx 0;
 }
-
-.store-card__badge {
-	flex-shrink: 0;
-	padding: 6rpx 18rpx;
-	border-radius: 999rpx;
-	font-size: 22rpx;
-	font-weight: 700;
-
-	&.is-open {
-		background: #e8f8f0;
-		color: #20b875;
-	}
-
-	&.is-expired {
-		background: #fef3e2;
-		color: #f59e0b;
-	}
-}
-
 .store-card__actions {
-	display: flex;
-	gap: 16rpx;
-	margin-top: 26rpx;
-}
-
-.store-card__btn {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	flex: 1;
-	height: 72rpx;
-	border-radius: 999rpx;
-	font-size: 26rpx;
-	font-weight: 700;
-
-	&.is-violet {
-		background: #f1edff;
-		color: #6e44f5;
-	}
-
-	&.is-gray {
-		background: #f5f4f6;
-		color: #544f5c;
-	}
-
-	&.is-primary {
-		background: linear-gradient(145deg, #8158fc, #6841ec);
-		color: #ffffff;
-	}
-}
-
-/* ── 新增门店 ─────────────────────────── */
-.store-add {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	height: 96rpx;
-	margin: 24rpx 24rpx 0;
-	border-radius: 28rpx;
-	background: #ffffff;
-}
-
-.store-add__text {
-	font-size: 28rpx;
-	font-weight: 800;
-	color: #6e44f5;
+	gap: 12rpx;
+	padding-top: 16rpx;
+	border-top: 1px solid var(--qm-line);
 }
 </style>

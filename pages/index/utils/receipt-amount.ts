@@ -7,9 +7,13 @@ export function receiptAmountError(value: string, required = true) {
 	return "";
 }
 
-export function formatReceiptAmount(value: unknown) {
+export function formatReceiptAmount(value: unknown, groupThousands = false) {
 	if (value == null || value === "") return "未记录";
 	if (typeof value !== "number" && typeof value !== "string") return "未记录";
 	const amount = Number(value);
-	return Number.isFinite(amount) && amount >= 0 ? "¥ " + amount.toFixed(2) : "未记录";
+	if (!Number.isFinite(amount) || amount < 0) return "未记录";
+	const formatted = groupThousands
+		? amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+		: amount.toFixed(2);
+	return "¥ " + formatted;
 }

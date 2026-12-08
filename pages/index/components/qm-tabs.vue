@@ -1,5 +1,14 @@
 <template>
-	<view :id="id" class="qm-tabs" :role="role" :aria-label="label">
+	<view
+		:id="id"
+		class="qm-tabs"
+		:class="{
+			'qm-tabs--directory': appearance === 'directory',
+			'qm-tabs--field': appearance === 'field',
+		}"
+		:role="role"
+		:aria-label="label"
+	>
 		<view class="qm-tabs__track">
 			<view
 				v-if="activeIndex >= 0"
@@ -41,6 +50,7 @@ const props = withDefaults(
 		label: string;
 		role?: "group" | "radiogroup";
 		idPrefix?: string;
+		appearance?: "directory" | "field";
 	}>(),
 	{ role: "group", idPrefix: "" },
 );
@@ -93,7 +103,7 @@ function select(item: TabOption) {
 .qm-tabs {
 	padding: 8rpx;
 	margin: 24rpx 0;
-	border-radius: 30rpx;
+	border-radius: var(--qm-control-radius, 24rpx);
 	background: var(--qm-surface, #fffefd);
 	box-sizing: border-box;
 }
@@ -107,7 +117,7 @@ function select(item: TabOption) {
 	top: 0;
 	bottom: 0;
 	left: 0;
-	border-radius: 23rpx;
+	border-radius: 999rpx;
 	background: var(--qm-lilac, #eee7f6);
 	pointer-events: none;
 	transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -123,7 +133,7 @@ function select(item: TabOption) {
 	margin: 0;
 	padding: 10rpx 8rpx;
 	border: 0;
-	border-radius: 23rpx;
+	border-radius: 999rpx;
 	background: transparent;
 	color: var(--qm-muted, #615e6a);
 	font-family: inherit;
@@ -151,6 +161,25 @@ function select(item: TabOption) {
 	display: block;
 	line-height: 1.4;
 	text-align: center;
+}
+.qm-tabs--field {
+	margin: 0 0 14rpx;
+	border: 1px solid var(--qm-line);
+}
+.qm-tabs--directory {
+	margin: 22rpx 0 0;
+	padding: 12rpx;
+	border-radius: 24rpx;
+	.qm-tabs__indicator,
+	.qm-tabs__item {
+		border-radius: 999rpx;
+	}
+	.qm-tabs__item {
+		min-height: 56rpx;
+		padding: 4rpx;
+		font-size: 28rpx;
+		color: var(--qm-ink);
+	}
 }
 @media (prefers-reduced-motion: reduce) {
 	.qm-tabs__indicator,

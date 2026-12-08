@@ -8,30 +8,30 @@
 			<view class="qm-panel detail-summary"
 				><text class="detail-customer">{{ name }}</text
 				><view class="qm-kv"
-					><text>消费类型</text><text>{{ row.consumeType }}</text></view
+					><text>服务项目</text><text>{{ row.serviceItemName || "未记录" }}</text></view
 				><view class="qm-kv"
-					><text>{{ row.cardAccountId ? "本次扣减" : "记录状态" }}</text
-					><text class="detail-amount">{{
-						row.cardAccountId ? "−" + row.consumeTimes + " 次" : "已记录"
-					}}</text></view
+					><text>结算方式</text><text>{{ settlementLabel(row) }}</text></view
+				><view class="qm-kv"
+					><text>{{ isCardRecord(row) ? "本次扣减" : "实收金额" }}</text
+					><text class="detail-amount">{{ settlementValue(row) }}</text></view
 				><view class="qm-kv"
 					><text>消费时间</text
 					><text>{{ row.consumeTime?.slice(0, 16) || "未记录" }}</text></view
-				><view v-if="!row.cardAccountId" class="qm-kv"
-					><text>实收金额</text><text>{{ formatReceiptAmount(row.receiptAmount) }}</text></view
+				><view v-if="legacyConsumeType(row)" class="qm-kv"
+					><text>原消费类型</text><text>{{ legacyConsumeType(row) }}</text></view
 				></view
 			>
 			<view class="qm-panel"
 				><view class="qm-kv"
 					><text>顾客身份</text
 					><text>{{ row.customerType === "guest" ? "散客" : "会员" }}</text></view
-				><template v-if="row.cardAccountId"
+				><template v-if="isCardRecord(row)"
 					><view class="qm-kv"
 						><text>消费次卡</text><text>{{ row.cardName || "会员次卡" }}</text></view
 					><view class="qm-kv"
 						><text>扣前余次</text
 						><text>{{
-							row.remainTimesAfter == null
+							row.remainTimesAfter == null || row.consumeTimes == null
 								? "未记录"
 								: Number(row.remainTimesAfter) + Number(row.consumeTimes) + " 次"
 						}}</text></view
@@ -87,13 +87,13 @@
 			:message="
 				name +
 				' · ' +
-				(row?.consumeType || '消费记录') +
+				(row?.serviceItemName || '消费记录') +
 				' · ' +
 				(row?.consumeTime?.slice(0, 16) || '')
 			"
 			@confirm="remove"
 			><view class="qm-notice is-danger">{{
-				row?.cardAccountId
+				row && isCardRecord(row)
 					? "删除后将撤销本次扣次，并同步回滚相关统计。"
 					: "删除后会同步回滚相关统计，此操作无法撤销。"
 			}}</view></qm-confirm
@@ -108,7 +108,7 @@ import Service from "../../service/member/consume-record";
 import QmPage from "./components/qm-page.vue";
 import QmButton from "./components/qm-button.vue";
 import QmConfirm from "./components/qm-confirm.vue";
-import { formatReceiptAmount } from "./utils/receipt-amount";
+import { isCardRecord, legacyConsumeType, settlementLabel, settlementValue } from "./utils/consume-settlement";
 const { router } = useCool(),
 	service = new Service();
 const id = ref(0),

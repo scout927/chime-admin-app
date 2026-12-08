@@ -1,11 +1,15 @@
 <template>
-	<view class="qm-card" :class="{ 'is-muted': state !== '可使用' }" :style="paletteStyle">
-		<image class="qm-card__watermark" src="/static/business/chime-mark.png" mode="aspectFit" />
-		<view class="qm-card__heading"
-			><image src="/static/business/chime-mark.png" mode="aspectFit" /><text>{{
-				card.cardName || "会员次卡"
-			}}</text
-			><text
+	<view
+		class="qm-card"
+		:class="{ 'is-muted': state !== '可使用', 'qm-card--archive': appearance === 'archive' }"
+		:style="paletteStyle"
+	>
+		<image v-if="!appearance" class="qm-card__watermark" src="/static/business/chime-mark.png" mode="aspectFit" />
+		<view class="qm-card__heading">
+			<image v-if="!appearance" src="/static/business/chime-mark.png" mode="aspectFit" />
+			<text class="qm-card__name">{{ card.cardName || "会员次卡" }}</text>
+			<text v-if="appearance === 'archive'" class="qm-card__term">{{ expiry }}</text>
+			<text
 				class="qm-tag"
 				:class="{ 'is-success': state === '可使用', 'is-warning': state === '已过期' }"
 				>{{ state }}</text
@@ -15,10 +19,13 @@
 			><view
 				><text class="qm-card__number">{{ card.remainTimes ?? 0 }}</text
 				><text>次可用 / 共 {{ card.totalTimes ?? "—" }} 次</text></view
-			><view class="qm-card__expiry"
-				><text>{{
-					card.expireTime ? card.expireTime.slice(0, 10).replace(/-/g, ".") : "长期有效"
-				}}</text
+			><view v-if="appearance === 'archive' && progress.length" class="qm-card__progress" aria-hidden="true">
+				<view v-for="(fill, index) in progress" :key="index" class="qm-card__segment">
+					<view :style="{ width: fill + '%' }" />
+				</view>
+			</view>
+			<view v-else-if="!appearance" class="qm-card__expiry"
+				><text>{{ expiry }}</text
 				><text v-if="card.expireTime">到期</text></view
 			></view
 		>
@@ -44,10 +51,22 @@
 import { cardColorStyle } from "../utils/card-template";
 import { computed } from "vue";
 import { cardStatus, type CardAccount } from "../utils/card-policy";
-const props = defineProps<{ card: CardAccount; showActions?: boolean }>();
+const props = defineProps<{ card: CardAccount; showActions?: boolean; appearance?: "archive" }>();
 const emit = defineEmits<{ (event: "manage"): void; (event: "deduct"): void }>();
 const paletteStyle = computed(() => cardColorStyle(props.card.color || "gold"));
 const state = computed(() => cardStatus(props.card));
+const expiry = computed(() =>
+	props.card.expireTime ? props.card.expireTime.slice(0, 10).replace(/-/g, ".") : "长期有效",
+);
+const progress = computed(() => {
+	const total = Number(props.card.totalTimes);
+	if (!Number.isSafeInteger(total) || total <= 0) return [];
+	const segments = Math.min(total, 4);
+	const filled = ((Number(props.card.remainTimes) || 0) / total) * segments;
+	return Array.from({ length: segments }, (_, index) =>
+		Math.max(0, Math.min(1, filled - index)) * 100,
+	);
+});
 </script>
 <style scoped lang="scss">
 .qm-card {
@@ -81,7 +100,7 @@ const state = computed(() => cardStatus(props.card));
 		height: 42rpx;
 		flex-shrink: 0;
 	}
-	> text:not(.qm-tag) {
+	> .qm-card__name {
 		flex: 1;
 		min-width: 0;
 	}
@@ -166,5 +185,86 @@ const state = computed(() => cardStatus(props.card));
 	.qm-card__watermark {
 		opacity: 0.04;
 	}
+}
+.qm-card--archive {
+	padding: 20rpx 28rpx 0;
+	border: 0;
+	border-radius: 28rpx;
+	margin: 0 0 20rpx;
+	background: var(--qm-surface);
+	.qm-card__heading {
+		gap: 8rpx;
+		font-weight: 650;
+	}
+	.qm-card__name {
+		overflow-wrap: anywhere;
+	}
+	.qm-card__term {
+		flex: 0 0 auto;
+		font-size: 24rpx;
+		color: #886442;
+		font-weight: 400;
+	}
+	.qm-tag {
+		font-size: 22rpx;
+	}
+	.qm-tag.is-success {
+		background: var(--qm-lilac);
+		color: var(--qm-brand);
+	}
+	.qm-card__balance {
+		margin: 14rpx 0 20rpx;
+		> view:first-child {
+			gap: 6rpx;
+		}
+		text {
+			font-size: 27rpx;
+			color: var(--qm-ink);
+		}
+		.qm-card__number {
+			font-size: 48rpx;
+			color: var(--qm-brand);
+		}
+	}
+	.qm-card__bottom {
+		margin: 0 -28rpx;
+		padding: 0 28rpx;
+		border-color: #eeecf2;
+	}
+	.qm-card__details {
+		min-height: 86rpx;
+		font-size: 27rpx !important;
+	}
+	.qm-card__deduct {
+		width: 120rpx;
+		min-height: 68rpx;
+		border-radius: 999rpx !important;
+	}
+	.qm-card__deduct[disabled] {
+		background: #e7e7ea !important;
+		color: #62616a !important;
+	}
+}
+.qm-card__progress {
+	display: flex;
+	justify-content: flex-end;
+	flex-shrink: 0;
+	gap: 8rpx;
+	max-width: 40%;
+}
+.qm-card__segment {
+	width: 54rpx;
+	min-width: 0;
+	height: 18rpx;
+	border-radius: 4rpx;
+	background: #ded9e9;
+	overflow: hidden;
+	> view {
+		height: 100%;
+		background: var(--qm-brand);
+	}
+}
+.qm-card--archive.is-muted .qm-card__segment > view {
+	background: #9a91ae;
 }
 </style>

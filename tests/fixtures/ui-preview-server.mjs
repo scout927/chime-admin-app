@@ -1,4 +1,5 @@
 import http from "node:http";
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 const now = "2026-10-20 14:32:00";
 let nextId = 100;
@@ -118,7 +119,7 @@ let cards = [
 		remainTimes: 2,
 		status: 1,
 		expireTime: "2026-12-19 23:59:00",
-		createTime: "2026-09-19 10:00:00",
+		createTime: "2026-10-18 10:00:00",
 	},
 	{
 		id: 21,
@@ -163,6 +164,7 @@ let records = [
 		memberPhone: "",
 		consumeType: "美团团购",
 		consumeTime: "2026-10-20 10:30:00",
+		receiptAmount: "128.50",
 		remark: "首次到店体验",
 	},
 	{
@@ -225,10 +227,11 @@ let staff = [
 ];
 const failures = new Map();
 const appointmentDate = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
-const appointmentProjects = [
-	{ id: 1, code: "lash", name: "美睫", color: "purple", durationMinutes: 120 },
-	{ id: 2, code: "brow", name: "纹绣", color: "gold", durationMinutes: 180 },
-	{ id: 3, code: "removal", name: "洗眉", color: "green", durationMinutes: 120 },
+let serviceItems = [
+	{ id: 1, code: "lash", name: "美睫", color: "purple", durationMinutes: 120, status: 1, allowConsume: true, allowAppointment: true, remark: "" },
+	{ id: 2, code: "brow", name: "纹绣", color: "gold", durationMinutes: 180, status: 1, allowConsume: true, allowAppointment: true, remark: "" },
+	{ id: 3, code: "removal", name: "洗眉", color: "green", durationMinutes: 120, status: 1, allowConsume: true, allowAppointment: true, remark: "" },
+	{ id: 6, code: "lash-lift", name: "眼线", color: "blue", durationMinutes: 90, status: 1, allowConsume: true, allowAppointment: true, remark: "" },
 ];
 const appointments = [
 	{
@@ -341,6 +344,8 @@ function applyConsume(b, old) {
 	m.lastConsumeTime = b.consumeTime;
 	return {
 		...b,
+		receiptAmount: next ? null : b.receiptAmount ?? old?.receiptAmount ?? null,
+		serviceItemName: serviceItems.find((item) => item.id === b.serviceItemId)?.name,
 		id: old?.id || nextId++,
 		customerType: "member",
 		memberName: m.name,
@@ -349,15 +354,68 @@ function applyConsume(b, old) {
 		remainTimesAfter: next?.remainTimes,
 	};
 }
-function receiptTotal(prefix) {
-	const cardCents = cards.filter((card) => card.createTime?.startsWith(prefix))
-		.reduce((sum, card) => sum + Math.round(Number(card.price || 0) * 100), 0);
-	const guestCents = records.filter((record) => !record.cardAccountId && record.consumeTime?.startsWith(prefix))
-		.reduce((sum, record) => sum + Math.round(Number(record.receiptAmount || 0) * 100), 0);
-	return ((cardCents + guestCents) / 100).toFixed(2);
+function isCardRecord(row) {
+	return Boolean(row.cardAccountId || row.consumeType?.endsWith("次卡"));
+}
+function receiptRows(prefix) {
+	const date = now.slice(0, 10);
+	return [
+		...cards.filter((card) => card.price != null).map((card) => ({
+			id: card.id, source: "card", memberName: members.find((member) => member.id === card.memberId)?.name,
+			itemName: card.cardName, receiptTime: card.createTime, amount: card.price,
+		})),
+		...records.filter((row) => !isCardRecord(row) && row.receiptAmount != null)
+			.map((row) => ({
+				id: row.id, source: "direct", memberName: row.memberName, itemName: row.serviceItemName || row.consumeType,
+				receiptTime: row.consumeTime, amount: row.receiptAmount,
+			})),
+	].filter((row) => row.receiptTime?.startsWith(prefix) && row.receiptTime.slice(0, 10) <= date)
+		.sort((a, b) => b.receiptTime.localeCompare(a.receiptTime) || a.source.localeCompare(b.source) || b.id - a.id);
+}
+function receiptTotal(rows) {
+	return (rows.reduce((sum, row) => sum + Math.round(Number(row.amount) * 100), 0) / 100).toFixed(2);
 }
 function api(path, b, q) {
-	if (path === "/admin/appointment/project/list") return appointmentProjects;
+	if (path === "/admin/store/consumeItem/list" || path === "/admin/appointment/project/list") {
+		const status = path === "/admin/store/consumeItem/list" ? Number(b.status ?? 1) : 1;
+		return serviceItems.filter((item) => item.status === status);
+	}
+	if (path === "/admin/store/consumeItem/page") {
+		const name = String(b.name || "").trim().toLowerCase();
+		const keyword = String(b.keyWord || "").trim().toLowerCase();
+		const list = serviceItems.filter(
+			(item) => (b.status == null || item.status === Number(b.status)) && (name
+				? item.name.toLowerCase().includes(name)
+				: item.name.toLowerCase().includes(keyword) || item.code.toLowerCase().includes(keyword)),
+		);
+		return page(list, b);
+	}
+	if (path === "/admin/store/consumeItem/add") {
+		const code = b.code?.trim() || `svc-${randomUUID().replaceAll("-", "").slice(0, 28)}`;
+		const row = { ...b, id: nextId++, code, allowConsume: true, allowAppointment: true };
+		serviceItems.push(row);
+		return row.id;
+	}
+	if (path === "/admin/store/consumeItem/update") {
+		const row = requireRow(serviceItems, b.id);
+		const code = b.code?.trim() || row.code;
+		Object.assign(row, b, { code, allowConsume: true, allowAppointment: true });
+		return null;
+	}
+	if (path === "/admin/store/consumeItem/updateStatus") {
+		const row = requireRow(serviceItems, b.id);
+		row.status = Number(b.status);
+		return null;
+	}
+	if (path === "/admin/store/consumeItem/delete") {
+		const item = requireRow(serviceItems, b.id);
+		if (records.some((row) => row.serviceItemId === item.id) ||
+			appointments.some((row) => row.projectId === item.id)) {
+			throw new Error("该服务项目已有消费或预约记录，请改为停用");
+		}
+		serviceItems.splice(serviceItems.indexOf(item), 1);
+		return null;
+	}
 	if (path.startsWith("/admin/appointment/schedule/")) {
 		const action = path.split("/").at(-1);
 		if (action === "list")
@@ -379,7 +437,7 @@ function api(path, b, q) {
 		if (action === "add" || action === "update") {
 			if (!b.customerName?.trim() || b.endTime <= b.startTime)
 				throw Error("请核对姓名与预约时间");
-			const project = requireRow(appointmentProjects, b.projectId);
+			const project = requireRow(serviceItems, b.projectId);
 			if (action === "add") {
 				const previous = appointments.find((a) => a.requestId === b.requestId);
 				if (previous) return previous.id;
@@ -402,6 +460,7 @@ function api(path, b, q) {
 		}
 	}
 	if (path.endsWith("/person")) return user;
+	if (path === "/admin/base/comm/permmenu") return { menus: [], perms: ["store:consumeItem:delete"] };
 	if (path.endsWith("/personUpdate")) {
 		Object.assign(user, b);
 		return null;
@@ -437,8 +496,8 @@ function api(path, b, q) {
 			yesterdayConsumeRecordCount: 1,
 			weekConsumeRecordCount: records.length,
 			monthConsumeRecordCount: records.length,
-			todayReceiptAmount: receiptTotal("2026-10-20"),
-			monthReceiptAmount: receiptTotal("2026-10"),
+			todayReceiptAmount: receiptTotal(receiptRows("2026-10-20")),
+			monthReceiptAmount: receiptTotal(receiptRows("2026-10")),
 			lowBalanceCardCount: 1,
 			expiringCardCount: 0,
 			inactiveMemberCount: 1,
@@ -452,6 +511,18 @@ function api(path, b, q) {
 				recordCount: i === 5 ? 1 : i === 6 ? records.length - 1 : 0,
 			})),
 		};
+	if (path === "/admin/member/dashboard/monthReceipts") {
+		const list = receiptRows(now.slice(0, 7));
+		const end = Math.max(1, Number(q.page) || 1) * 20;
+		return {
+			statisticsDate: now.slice(0, 10),
+			totalAmount: receiptTotal(list),
+			cardAmount: receiptTotal(list.filter((row) => row.source === "card")),
+			directAmount: receiptTotal(list.filter((row) => row.source === "direct")),
+			list: list.slice(end - 20, end),
+			hasMore: list.length > end,
+		};
+	}
 	const group = path.split("/").at(-2),
 		action = path.split("/").at(-1);
 	if (group === "info" && path.includes("/member/")) {
@@ -581,6 +652,8 @@ function api(path, b, q) {
 			let rows = records.slice();
 			if (b.memberId) rows = rows.filter((r) => r.memberId === Number(b.memberId));
 			if (b.consumeType) rows = rows.filter((r) => r.consumeType === b.consumeType);
+			if (b.settlementMode === "card") rows = rows.filter(isCardRecord);
+			if (b.settlementMode === "direct") rows = rows.filter((r) => !isCardRecord(r));
 			if (b.memberKeyword)
 				rows = rows.filter((r) =>
 					[r.memberName, r.memberPhone].some((x) => x?.includes(b.memberKeyword)),
@@ -612,7 +685,9 @@ function api(path, b, q) {
 				memberName: b.name,
 				memberPhone: b.phone,
 				customerRemark: b.remark,
-				consumeType: b.consumeType,
+				consumeType: b.consumeType || old?.consumeType || "其他消费",
+				serviceItemId: b.serviceItemId || null,
+				serviceItemName: serviceItems.find((item) => item.id === b.serviceItemId)?.name,
 				consumeTime: b.consumeTime,
 				receiptAmount: b.receiptAmount ?? old?.receiptAmount ?? null,
 				remark: b.consumeRemark,

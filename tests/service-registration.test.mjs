@@ -11,7 +11,7 @@ import { ref } from "vue";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
-function setup({ failProfile = false } = {}) {
+function setup({ failProfile = false, serviceItems = [] } = {}) {
 	const calls = [];
 	const cache = new Map();
 	const modules = new Map();
@@ -47,6 +47,7 @@ function setup({ failProfile = false } = {}) {
 	};
 	const request = async (options) => {
 		calls.push(options);
+		if (options.url.endsWith("/admin/store/consumeItem/list")) return serviceItems;
 		if (options.url.endsWith("/admin/base/open/login")) return token;
 		if (options.url.endsWith("/admin/base/comm/person")) {
 			if (failProfile) throw new Error("登录失效");
@@ -173,4 +174,23 @@ test("failed profile retrieval clears the new session without a remote logout", 
 	assert.equal(cache.has("token"), false);
 	assert.equal(cache.has("refreshToken"), false);
 	assert.equal(calls.length, 1);
+});
+
+test("appointments and direct consumption share enabled projects regardless of former scope", async () => {
+	const serviceItems = [
+		{ id: "1", name: "美睫", status: 1, allowConsume: false, allowAppointment: true },
+		{ id: "2", name: "眼线", status: 1, allowConsume: true, allowAppointment: false },
+		{ id: "3", name: "洗眉", status: 1 },
+		{ id: "4", name: "停用项目", status: 0 },
+		{ id: "5", name: "抖音新客福利", status: 1 },
+	];
+	const { service, calls } = setup({ serviceItems });
+	const catalog = await service.admin.store.consumeItem.enabledItems();
+	const appointment = await service.appointment.schedule.projects();
+	assert.deepEqual(Array.from(catalog, (p) => p.id), [1, 2, 3]);
+	assert.deepEqual(Array.from(appointment, (p) => p.id), [1, 2, 3]);
+	for (const { url, data } of calls) {
+		assert.match(url, /\/admin\/store\/consumeItem\/list$/);
+		assert.deepEqual({ ...data }, { status: 1 });
+	}
 });

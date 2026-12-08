@@ -32,6 +32,14 @@
 			}
 		},
 		{
+			"path": "pages/index/month-receipts",
+			"style": {
+				"navigationBarTitleText": "本月实收明细",
+				"enablePullDownRefresh": true,
+				"navigationStyle": "custom"
+			}
+		},
+		{
 			"path": "pages/index/consume-statistics",
 			"style": {
 				"navigationBarTitleText": "消费统计",
@@ -97,6 +105,10 @@
 		},
 		{
 			"path": "pages/index/card-catalog",
+			"style": { "navigationStyle": "custom", "enablePullDownRefresh": true }
+		},
+		{
+			"path": "pages/index/consume-item",
 			"style": { "navigationStyle": "custom", "enablePullDownRefresh": true }
 		},
 		{

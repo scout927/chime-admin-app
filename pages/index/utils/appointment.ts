@@ -109,6 +109,22 @@ export function newAppointmentForm(date = todayKey(), start = "13:00"): Appointm
 		remark: "",
 	};
 }
+export function appointmentProjectOptions(projects: AppointmentProject[], previous: Appointment | null) {
+	if (!previous) return projects;
+	const id = Number(previous.projectId);
+	const current = projects.find((p) => p.id === id);
+	const minutes = (wallTime(previous.endTime) - wallTime(previous.startTime)) / 60000;
+	const snapshot: AppointmentProject = {
+		id,
+		name: previous.projectName || current?.name || "历史服务项目",
+		color: previous.projectColor || current?.color || "purple",
+		code: current?.code || "",
+		durationMinutes: minutes > 0 ? minutes : current?.durationMinutes ?? 120,
+		fromAppointment: true,
+	};
+	return current ? projects.map((p) => p.id === id ? snapshot : p) : [...projects, snapshot];
+}
+
 export function appointmentFormError(form: AppointmentForm, projects: AppointmentProject[]) {
 	if (!form.customerName.trim()) return "请填写顾客姓名";
 	if (form.customerName.trim().length > 50) return "顾客姓名不能超过50字";

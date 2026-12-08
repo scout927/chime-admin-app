@@ -1,6 +1,6 @@
 <template>
 	<qm-page :title="title">
-		<view v-if="content" class="doc-content"
+		<view v-if="content" class="qm-panel doc-content"
 			><mp-html :content="content" :tag-style="tagStyle"
 		/></view>
 		<view v-else class="qm-empty"><text>文档地址无效</text></view>
@@ -32,7 +32,7 @@ onLoad((q) => {
 .doc-content {
 	font-size: 28rpx;
 	line-height: 1.8;
-	color: #303138;
+	color: var(--qm-ink);
 	overflow-wrap: anywhere;
 }
 </style>

@@ -117,3 +117,67 @@ export function trendGeometry(counts: number[]) {
 		end: points[points.length - 1] || [0, 116],
 	};
 }
+
+type PlotPoint = { x: number; y: number };
+
+// Sample a monotone cubic through the observations so the curve stays within
+// the two measured values on each interval, including flat stretches at zero.
+export function smoothTrendTrace(points: PlotPoint[]): PlotPoint[] {
+	if (points.length < 2) return points.slice();
+	const steps = 12;
+	const deltas = points.slice(1).map((point, index) => point.y - points[index].y);
+	const tangents = points.map((_, index) => {
+		if (index === 0) return deltas[0];
+		if (index === points.length - 1) return deltas[index - 1];
+		const before = deltas[index - 1];
+		const after = deltas[index];
+		return before * after > 0 ? (2 * before * after) / (before + after) : 0;
+	});
+	return [
+		points[0],
+		...points.slice(1).flatMap((end, index) => {
+			const start = points[index];
+			const handleStart = start.y + tangents[index] / 3;
+			const handleEnd = end.y - tangents[index + 1] / 3;
+			return Array.from({ length: steps }, (_, sample) => {
+				const t = (sample + 1) / steps;
+				const u = 1 - t;
+				return {
+					x: start.x + (end.x - start.x) * t,
+					y: u ** 3 * start.y + 3 * u ** 2 * t * handleStart
+						+ 3 * u * t ** 2 * handleEnd + t ** 3 * end.y,
+				};
+			});
+		}),
+	];
+}
+
+export function trendContours(points: PlotPoint[], width: number, height: number, lineWidth: number) {
+	if (points.length < 2) return { area: "", ink: "" };
+	const trace = smoothTrendTrace(points);
+	const polygon = (vertices: PlotPoint[], drawingHeight: number) =>
+		"polygon(" + vertices.map(({ x, y }) =>
+			(100 * x / width).toFixed(2) + "% " + (100 * y / drawingHeight).toFixed(2) + "%",
+		).join(", ") + ")";
+	const halfWidth = lineWidth / 2;
+	const offsets = trace.map((point, index) => {
+		const previous = trace[index - 1] || point;
+		const following = trace[index + 1] || point;
+		const dx = following.x - previous.x;
+		const dy = following.y - previous.y;
+		const scale = halfWidth / Math.hypot(dx, dy);
+		return { x: dy * scale, y: -dx * scale };
+	});
+	const upper = trace.map((point, index) => ({
+		x: point.x + offsets[index].x,
+		y: point.y + offsets[index].y,
+	}));
+	const lower = trace.map((point, index) => ({
+		x: point.x - offsets[index].x,
+		y: point.y - offsets[index].y,
+	})).reverse();
+	return {
+		area: polygon([...trace, { x: width, y: height }, { x: 0, y: height }], height),
+		ink: polygon([...upper, ...lower], height + halfWidth),
+	};
+}

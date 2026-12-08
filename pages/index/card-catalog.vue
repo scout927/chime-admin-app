@@ -42,19 +42,20 @@
 				:aria-label="'编辑' + row.name"
 				@tap="editor?.open(row)"
 			>
-				<view class="catalog-card__heading"
-					><text>{{ row.name }}</text
-					><text class="catalog-badge">{{
-						row.status === 1 ? "启用" : "停用"
-					}}</text></view
-				>
+				<view class="catalog-card__heading">
+					<view class="catalog-card__icon">
+						<image src="/static/workbench/card-settings.svg" mode="aspectFit" aria-hidden="true" />
+					</view>
+					<text class="catalog-card__name">{{ row.name }}</text>
+					<text class="qm-tag" :class="{ 'is-success': row.status === 1 }">{{ row.status === 1 ? "启用" : "停用" }}</text>
+				</view>
 				<view class="catalog-card__numbers"
 					><text>{{ row.totalTimes }} 次 / 张</text
 					><text>¥ {{ cardPrice(row.price) }}</text></view
 				>
 				<view class="catalog-card__bottom"
 					><text>{{ row.remark || "暂无备注" }}</text
-					><text>编辑</text></view
+					><image class="qm-chevron" src="/static/my/row-chevron.svg" mode="aspectFit" aria-hidden="true" /></view
 				>
 			</button>
 		</view>
@@ -157,7 +158,7 @@ onUnmounted(() => {
 <style scoped lang="scss">
 .catalog-toolbar {
 	display: flex;
-	gap: 20rpx;
+	gap: 16rpx;
 	align-items: center;
 	.qm-search {
 		flex: 1;
@@ -166,8 +167,8 @@ onUnmounted(() => {
 		height: 88rpx;
 		box-sizing: border-box;
 		image {
-			width: 38rpx;
-			height: 38rpx;
+			width: 32rpx;
+			height: 32rpx;
 			flex-shrink: 0;
 		}
 		input {
@@ -182,10 +183,10 @@ onUnmounted(() => {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	width: 158rpx;
+	width: 146rpx;
 	height: 88rpx;
 	flex-shrink: 0;
-	border-radius: 24rpx !important;
+	border-radius: var(--qm-control-radius) !important;
 	background: var(--qm-brand) !important;
 	color: var(--qm-on-brand) !important;
 	font-size: 28rpx !important;
@@ -194,46 +195,52 @@ onUnmounted(() => {
 	display: block;
 	font-size: 23rpx;
 	color: var(--qm-muted);
-	margin: 30rpx 0;
+	margin: 20rpx 0;
 }
 .catalog-list {
 	display: flex;
 	flex-direction: column;
-	gap: 24rpx;
+	gap: 16rpx;
 }
 .catalog-card {
 	display: flex;
 	flex-direction: column;
-	gap: 24rpx;
-	padding: 30rpx !important;
+	gap: 16rpx;
+	padding: 24rpx 28rpx !important;
 	width: 100%;
 	text-align: left;
 	box-sizing: border-box;
-	border-radius: 38rpx !important;
-	background: var(--card-surface) !important;
+	border-radius: var(--qm-radius) !important;
+	background: var(--qm-surface) !important;
 	color: var(--qm-ink) !important;
 }
 .catalog-card__heading {
 	display: flex;
 	align-items: center;
-	gap: 18rpx;
+	gap: 14rpx;
 	width: 100%;
-	> text:first-child {
-		flex: 1;
-		min-width: 0;
-		overflow-wrap: anywhere;
-		font-size: 30rpx;
-		font-weight: 550;
-		line-height: 1.5;
+}
+.catalog-card__icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 56rpx;
+	height: 56rpx;
+	border-radius: 16rpx;
+	background: var(--card-surface);
+
+	image {
+		width: 32rpx;
+		height: 32rpx;
 	}
 }
-.catalog-badge {
-	padding: 8rpx 16rpx;
-	border-radius: 99rpx;
-	background: var(--qm-surface);
-	color: var(--qm-muted);
-	font-size: 21rpx;
-	flex-shrink: 0;
+.catalog-card__name {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+	font-size: 30rpx;
+	font-weight: 600;
 }
 .catalog-card__numbers {
 	display: flex;
@@ -247,10 +254,11 @@ onUnmounted(() => {
 		color: var(--qm-muted);
 	}
 	> text:last-child {
-		font-size: 46rpx;
-		font-weight: 550;
+		font-size: 38rpx;
+		font-weight: 650;
 		color: var(--card-accent);
 		overflow-wrap: anywhere;
+		font-variant-numeric: tabular-nums;
 	}
 }
 .catalog-card__bottom {
@@ -258,6 +266,8 @@ onUnmounted(() => {
 	align-items: center;
 	gap: 24rpx;
 	width: 100%;
+	padding-top: 14rpx;
+	border-top: 1px solid var(--qm-line);
 	font-size: 23rpx;
 	line-height: 1.5;
 	> text:first-child {
@@ -265,15 +275,6 @@ onUnmounted(() => {
 		min-width: 0;
 		color: var(--qm-muted);
 		overflow-wrap: anywhere;
-	}
-	> text:last-child {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		min-height: 62rpx;
-		min-width: 84rpx;
-		font-size: 25rpx;
-		color: var(--qm-brand);
 	}
 }
 </style>

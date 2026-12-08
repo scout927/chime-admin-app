@@ -19,6 +19,13 @@ export default class BaseCommService extends BaseService {
 		});
 	}
 
+	permmenu() {
+		return this.request({
+			url: "/permmenu",
+			method: "GET",
+		}) as Promise<{ perms: string[] }>;
+	}
+
 	personUpdate(data?: any) {
 		return this.request({
 			url: "/personUpdate",

@@ -1,45 +1,26 @@
 <template>
-	<cl-page background-color="#fff">
-		<view class="page-captcha">
-			<cl-topbar :border="false"> </cl-topbar>
-
-			<view class="container">
-				<text class="label">{{ t("输入验证码") }}</text>
-				<text class="tips">{{ t("已发送至") }} +86 {{ form.phone }}</text>
-
-				<view class="code">
-					<cl-captcha
-						focus
-						v-model="form.smsCode"
-						:length="len"
-						:gutter="26"
-						@done="next"
-					/>
-				</view>
-
-				<cl-button
-					type="primary"
-					:disabled="form.smsCode.length !== len"
-					:loading="saving"
-					fill
-					:height="90"
-					:font-size="30"
-					@tap="next"
-				>
-					{{ t("确定") }}
-				</cl-button>
-
-				<view class="send">
-					<sms-btn
-						size="small"
-						:border="false"
-						:phone="form.phone"
-						:ref="setRefs('smsBtn')"
-					/>
-				</view>
+	<qm-page :title="t('输入验证码')" :busy="saving">
+		<view class="qm-form-section captcha-form">
+			<text class="captcha-recipient">{{ t("已发送至") }} +86 {{ form.phone }}</text>
+			<cl-captcha
+				focus
+				v-model="form.smsCode"
+				:len="len"
+				:gutter="10"
+				:height="100"
+				background-color="#efe6fc"
+				@done="next"
+			/>
+			<view class="captcha-send">
+				<sms-btn size="small" :border="false" :phone="form.phone" :ref="setRefs('smsBtn')" />
 			</view>
 		</view>
-	</cl-page>
+		<template #footer>
+			<qm-button :disabled="form.smsCode.length !== len" :loading="saving" @click="next">
+				{{ t("确定") }}
+			</qm-button>
+		</template>
+	</qm-page>
 </template>
 
 <script lang="ts" setup>
@@ -48,6 +29,8 @@ import { reactive, ref } from "vue";
 import { useCool, useStore } from "/@/cool";
 import { useUi } from "/$/cool-ui";
 import SmsBtn from "/@/components/sms-btn.vue";
+import QmPage from "../index/components/qm-page.vue";
+import QmButton from "../index/components/qm-button.vue";
 import { useI18n } from "vue-i18n";
 
 const { service, router, refs, setRefs } = useCool();
@@ -98,38 +81,15 @@ onReady(() => {
 </script>
 
 <style lang="scss" scoped>
-.page-captcha {
-	.container {
-		display: flex;
-		flex-direction: column;
-		width: 80%;
-		margin: 0 auto;
-		padding-top: 140rpx;
-	}
-
-	.label {
-		font-size: 52rpx;
-		font-weight: 500;
-		margin-bottom: 44rpx;
-		font-weight: bold;
-		color: #151515;
-	}
-
-	.tips {
-		font-size: 28rpx;
-		color: #151515;
-		font-weight: 500;
-	}
-
-	.code {
-		margin: 34rpx -26rpx 62rpx -26rpx;
-	}
-
-	.send {
-		display: flex;
-		justify-content: center;
-		font-size: 24rpx;
-		margin-top: 30rpx;
-	}
+.captcha-recipient {
+	display: block;
+	margin-bottom: 28rpx;
+	color: var(--qm-muted);
+	overflow-wrap: anywhere;
+}
+.captcha-send {
+	display: flex;
+	justify-content: center;
+	margin-top: 24rpx;
 }
 </style>

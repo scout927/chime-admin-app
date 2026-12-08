@@ -333,5 +333,5 @@ declare namespace Eps {
 		base: { comm: BaseComm };
 	};
 
-	undefined;
+	type DictKey = string;
 }

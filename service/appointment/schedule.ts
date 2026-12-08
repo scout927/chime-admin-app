@@ -1,4 +1,5 @@
 import { BaseService } from "/@/cool";
+import ConsumeItemService from "../store/consume-item";
 
 export interface AppointmentProject {
 	id: number;
@@ -6,6 +7,7 @@ export interface AppointmentProject {
 	code: string;
 	color: string;
 	durationMinutes: number;
+	fromAppointment?: boolean;
 }
 export interface Appointment {
 	id: number;
@@ -31,9 +33,7 @@ export default class AppointmentService extends BaseService {
 		return new BaseService("admin/appointment/schedule").request(options);
 	}
 	projects(): Promise<AppointmentProject[]> {
-		return new BaseService("admin/appointment/project").list({}) as Promise<
-			AppointmentProject[]
-		>;
+		return new ConsumeItemService().enabledItems();
 	}
 	cancel(id: number) {
 		return this.request({ url: "/cancel", method: "POST", data: { id } });

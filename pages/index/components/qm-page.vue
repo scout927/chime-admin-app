@@ -1,12 +1,20 @@
 <template>
 	<cl-page
-		background-color="#f8f5f0"
-		status-bar-background="#f8f5f0"
+		background-color="#f3f5f8"
+		:status-bar-background="statusBarBackground"
 		:status-bar="!navigation.enabled"
 	>
 		<view
 			class="chime-business qm-page"
-			:class="{ 'qm-page--footer': footerVisible && $slots.footer, 'qm-page--stacked': footerStacked, 'qm-page--fill': fill }"
+			:class="{
+				'qm-page--footer': footerVisible && $slots.footer,
+				'qm-page--stacked': footerStacked,
+				'qm-page--fill': fill,
+				'qm-page--archive': appearance === 'archive',
+				'qm-page--login': appearance === 'login',
+				'chime-business--support': appearance !== 'archive',
+				'qm-page--sky': tone === 'sky',
+			}"
 		>
 			<view
 				class="qm-page__navigation"
@@ -46,7 +54,7 @@
 	</cl-page>
 </template>
 <script setup lang="ts">
-import { onMounted, watch } from "vue";
+import { computed, onMounted, watch } from "vue";
 import { useCool } from "/@/cool";
 import { useMiniNavigation } from "../utils/use-mini-navigation";
 const props = withDefaults(
@@ -56,11 +64,17 @@ const props = withDefaults(
 		footerStacked?: boolean;
 		footerVisible?: boolean;
 		fill?: boolean;
+		appearance?: "archive" | "login";
+		tone?: "sky";
 	}>(),
 	{ footerVisible: true },
 );
 const { router } = useCool();
 const navigation = useMiniNavigation();
+const statusBarBackground = computed(() => {
+	if (props.appearance === "login") return "#dfc8fd";
+	return props.tone === "sky" ? "#d0eef9" : "#e3cdff";
+});
 onMounted(() => uni.setNavigationBarTitle({ title: props.title }));
 watch(
 	() => props.title,
@@ -73,7 +87,12 @@ function back() {
 <style lang="scss" scoped>
 .qm-page {
 	min-height: 100vh;
-	background: #f8f5f0;
+	--qm-page-tint: #e3cdff;
+	--qm-page-wash: linear-gradient(180deg, var(--qm-page-tint), var(--qm-paper) 360rpx);
+	background: var(--qm-page-wash);
+}
+.qm-page--sky {
+	--qm-page-tint: #d0eef9;
 }
 .qm-page--footer {
 	padding-bottom: calc(156rpx + env(safe-area-inset-bottom));
@@ -107,15 +126,14 @@ function back() {
 	position: sticky;
 	top: 0;
 	z-index: 20;
-	background: #f8f5f0;
+	background: var(--qm-page-wash);
 }
 .qm-page__header {
 	display: grid;
-	grid-template-columns: 100rpx 1fr 100rpx;
+	grid-template-columns: 100rpx minmax(0, 1fr) 100rpx;
 	align-items: center;
-	height: 92rpx;
-	padding: 0 26rpx;
-	background: #f8f5f0;
+	height: 88rpx;
+	padding: 0 14rpx;
 	box-sizing: border-box;
 }
 .qm-page__title {
@@ -124,8 +142,8 @@ function back() {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	text-align: center;
-	font-size: 33rpx;
-	font-weight: 550;
+	font-size: 32rpx;
+	font-weight: 650;
 }
 .qm-page__back {
 	display: flex;
@@ -134,15 +152,15 @@ function back() {
 	width: 88rpx;
 	height: 88rpx;
 	image {
-		width: 40rpx;
-		height: 40rpx;
+		width: 34rpx;
+		height: 34rpx;
 	}
 }
 .qm-page__right {
 	display: flex;
 	justify-content: flex-end;
 	font-size: 27rpx;
-	color: #6741b1;
+	color: var(--qm-brand);
 }
 .qm-page__header--mini {
 	padding: 0;
@@ -157,12 +175,12 @@ function back() {
 	justify-content: flex-end;
 	align-items: center;
 	min-height: 72rpx;
-	padding: 0 38rpx;
-	color: #6741b1;
+	padding: 0 var(--qm-gutter);
+	color: var(--qm-brand);
 	font-size: 27rpx;
 }
 .qm-page__body {
-	padding: 30rpx 38rpx 44rpx;
+	padding: 24rpx var(--qm-gutter, 32rpx) 40rpx;
 }
 .qm-page__footer {
 	position: fixed;
@@ -170,8 +188,67 @@ function back() {
 	bottom: 0;
 	left: 0;
 	right: 0;
-	background: #fffefd;
-	border-top: 0;
-	padding: 30rpx 38rpx calc(28rpx + env(safe-area-inset-bottom));
+	background: var(--qm-surface);
+	border-top: 1px solid var(--qm-line);
+	padding: 16rpx var(--qm-gutter, 32rpx) calc(16rpx + env(safe-area-inset-bottom));
+}
+.qm-page--login {
+	--qm-page-tint: #dfc8fd;
+	--qm-page-wash: linear-gradient(180deg, var(--qm-page-tint), var(--qm-paper) 308px);
+
+	.qm-page__header {
+		height: 44px;
+		padding: 0;
+	}
+
+	.qm-page__back {
+		margin-left: 5px;
+		width: 44px;
+		height: 44px;
+
+		image {
+			width: 22px;
+			height: 22px;
+		}
+	}
+
+	.qm-page__title {
+		font-size: 16px;
+		font-weight: 700;
+		line-height: 22px;
+	}
+
+	.qm-page__body {
+		padding: 26px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+	}
+}
+@media (max-width: 340px) {
+	.qm-page--login {
+		--qm-page-wash: linear-gradient(180deg, var(--qm-page-tint), var(--qm-paper) 250px);
+
+		.qm-page__body {
+			padding-top: 10px;
+		}
+	}
+}
+.qm-page--archive {
+	--qm-paper: #f3f5f8;
+	--qm-surface: #fff;
+	--qm-ink: #292238;
+	--qm-muted: #686474;
+	--qm-brand: #7145b9;
+	--qm-lilac: #efe6fa;
+	background: linear-gradient(180deg, #e3cdff, var(--qm-paper) 472rpx);
+	.qm-page__navigation {
+		background: linear-gradient(180deg, #e3cdff, #e8d9fc);
+	}
+	.qm-page__body {
+		padding: 36rpx 32rpx 40rpx;
+	}
+	.qm-page__footer {
+		background: var(--qm-surface);
+		border-top: 1px solid #e8e5ec;
+		padding: 16rpx 32rpx calc(16rpx + env(safe-area-inset-bottom));
+	}
 }
 </style>

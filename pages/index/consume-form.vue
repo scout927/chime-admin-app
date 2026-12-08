@@ -12,7 +12,7 @@
 				><view class="qm-kv"
 					><text>顾客</text><text>{{ form.name }}</text></view
 				><view class="qm-kv"
-					><text>消费类型</text><text>{{ form.consumeType }}</text></view
+					><text>服务项目</text><text>{{ projectOptions.find((item) => item.value === form.serviceItemId)?.label || "未记录" }}</text></view
 				><view class="qm-kv"
 					><text>消费时间</text><text>{{ form.consumeTime }}</text></view
 				><view class="qm-kv"
@@ -41,8 +41,9 @@
 			><view class="qm-panel"
 				><text class="qm-heading">本次消费</text
 				><view class="qm-field"
-					><text class="qm-label">消费类型<text class="qm-required">*</text></text
-					><cl-select v-model="form.consumeType" :options="types" /></view
+					><text class="qm-label">服务项目<text v-if="!legacyProject" class="qm-required">*</text></text
+					><cl-select v-model="form.serviceItemId" :options="projectOptions" :default-first-option="false" placeholder="请选择服务项目" />
+					<text v-if="legacyProject" class="qm-hint">此记录的服务项目可补填</text></view
 				><view class="qm-field"
 					><text class="qm-label">实收金额（元）<text v-if="!legacyAmount" class="qm-required">*</text></text
 					><cl-input v-model="form.receiptAmount" type="digit" placeholder="请输入实际收款金额" :maxlength="13" />
@@ -74,54 +75,70 @@
 	>
 </template>
 <script setup lang="ts">
-import { ref, reactive } from "vue";
+import { computed, ref, reactive } from "vue";
 import { onLoad } from "@dcloudio/uni-app";
 import dayjs from "dayjs";
 import { useCool } from "/@/cool";
 import Service from "../../service/member/consume-record";
+import ItemService from "../../service/store/consume-item";
+import { serviceItemOptions, type ConsumeItem } from "./utils/consume-item";
 import QmPage from "./components/qm-page.vue";
 import QmButton from "./components/qm-button.vue";
 import { receiptAmountError, formatReceiptAmount } from "./utils/receipt-amount";
 const { router } = useCool(),
-	service = new Service();
+	service = new Service(),
+	itemService = new ItemService();
 const id = ref(0),
 	loading = ref(false),
 	saving = ref(false),
 	error = ref(""),
 	loadError = ref(""),
 	success = ref(false),
-	legacyAmount = ref(false);
+	legacyAmount = ref(false),
+	original = ref<{ serviceItemId?: number; serviceItemName?: string }>();
 const form = reactive({
 	name: "",
 	phone: "",
 	remark: "",
-	consumeType: "抖音新客福利",
+	serviceItemId: undefined as number | undefined,
 	consumeTime: dayjs().format("YYYY-MM-DD HH:mm"),
 	consumeRemark: "",
 	receiptAmount: "",
 });
 const dateMode = ["year", "month", "date", "hour", "minute"],
-	types = ["抖音新客福利", "美团团购", "纹绣", "眼线", "美睫"].map((value) => ({ label: value, value }));
+	items = ref<ConsumeItem[]>([]);
+const projectOptions = computed(() => serviceItemOptions(items.value, original.value));
+const legacyProject = computed(() => !!original.value && !original.value.serviceItemId);
 function records() {
 	router.push({ path: "/pages/index/consume-statistics", mode: "redirectTo" });
 }
 async function load() {
-	if (!id.value) return;
 	loading.value = true;
 	loadError.value = "";
 	try {
-		const row: any = await service.info({ id: id.value });
-		if (!row?.id || row.customerType !== "guest") throw new Error("未找到散客消费记录");
-		legacyAmount.value = row.receiptAmount == null;
-		Object.assign(form, {
-			name: row.memberName || row.memberNickName || row.name || "",
-			phone: row.memberPhone || row.phone || "",
-			remark: row.memberRemark || row.customerRemark || "",
-			consumeType: row.consumeType,
-			consumeTime: dayjs(row.consumeTime).format("YYYY-MM-DD HH:mm"),
-			consumeRemark: row.remark || "",
-			receiptAmount: row.receiptAmount == null ? "" : String(row.receiptAmount),
-		});
+		const [available, row] = await Promise.all([
+			itemService.enabledItems(),
+			id.value ? service.info({ id: id.value }) : Promise.resolve(null),
+		]);
+		items.value = available;
+		if (row) {
+			if (!(row as any)?.id || (row as any).customerType !== "guest") throw new Error("未找到散客消费记录");
+			const data: any = row;
+			legacyAmount.value = data.receiptAmount == null;
+			original.value = {
+				serviceItemId: Number(data.serviceItemId) || undefined,
+				serviceItemName: data.serviceItemName,
+			};
+			Object.assign(form, {
+				name: data.memberName || data.memberNickName || data.name || "",
+				phone: data.memberPhone || data.phone || "",
+				remark: data.memberRemark || data.customerRemark || "",
+				serviceItemId: original.value.serviceItemId,
+				consumeTime: dayjs(data.consumeTime).format("YYYY-MM-DD HH:mm"),
+				consumeRemark: data.remark || "",
+				receiptAmount: data.receiptAmount == null ? "" : String(data.receiptAmount),
+			});
+		}
 	} catch (e: any) {
 		loadError.value = e?.message || "加载失败";
 	} finally {
@@ -129,10 +146,11 @@ async function load() {
 	}
 }
 async function save() {
-	if (saving.value || loading.value || loadError.value) return;
+	if (saving.value || success.value || loading.value || loadError.value) return;
 	error.value = "";
 	if (!form.name.trim()) error.value = "请填写客户姓名";
-	else if (!types.some((t) => t.value === form.consumeType)) error.value = "请选择消费类型";
+	else if ((!legacyProject.value || form.serviceItemId) && !projectOptions.value.some((item) => item.value === form.serviceItemId))
+		error.value = "请选择服务项目";
 	else if (!form.consumeTime || !dayjs(form.consumeTime).isValid())
 		error.value = "请选择有效的消费时间";
 	else error.value = receiptAmountError(form.receiptAmount, !legacyAmount.value);
@@ -141,6 +159,7 @@ async function save() {
 	try {
 		const payload = {
 			...form,
+			serviceItemId: form.serviceItemId || 0,
 			name: form.name.trim(),
 			phone: form.phone.trim(),
 			remark: form.remark.trim(),

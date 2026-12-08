@@ -19,16 +19,17 @@ const emit = defineEmits<{ (event: "change"): void }>();
 	display: flex;
 	align-items: center;
 	gap: 22rpx;
-	padding: 26rpx;
-	min-height: 134rpx;
+	padding: 22rpx 26rpx;
+	min-height: 112rpx;
 	box-sizing: border-box;
 	background: var(--qm-surface);
-	border-radius: 38rpx;
-	margin-bottom: 30rpx;
+	border-radius: var(--qm-radius, 32rpx);
+	margin-bottom: 24rpx;
 }
 .qm-member-summary__copy {
 	flex: 1;
 	min-width: 0;
+	overflow-wrap: anywhere;
 }
 .qm-member-summary__change {
 	min-width: 72rpx;

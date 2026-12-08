@@ -5,18 +5,19 @@
 				? '选择预约会员'
 				: purpose === 'openCard'
 					? '选择开卡会员'
-					: '选择扣次会员'
+					: '选择消费会员'
 		"
 		:fill="purpose === 'appointment'"
 	>
-		<view v-if="purpose === 'deduct'" class="qm-steps"
-			><text class="is-active">1 选择会员</text><text>2 填写扣次</text
-			><text>3 核对</text></view
+		<view v-if="purpose === 'consume'" class="qm-steps"
+			><text class="is-active">1 选择会员</text><text>2 登记消费</text
+			></view
 		>
 		<view class="qm-search"
-			><image src="/static/business/v53/search.svg" mode="aspectFit" /><input
+			><image src="/static/member/search.svg" mode="aspectFit" aria-hidden="true" /><input
 				v-model.trim="keyword"
 				placeholder="搜索姓名 / 手机号 / 微信昵称"
+				aria-label="搜索姓名、手机号或微信昵称"
 				confirm-type="search"
 			/><button v-if="keyword" aria-label="清空搜索" @tap="keyword = ''">×</button></view
 		>
@@ -88,7 +89,7 @@
 			>
 			<template v-else>
 				<view class="selector-heading"
-					><text>{{ purpose !== "deduct" ? "全部会员" : "可扣次会员" }}</text
+					><text>全部会员</text
 					><text>{{ available.length }} 位</text></view
 				>
 				<view v-if="available.length" class="selector-list"
@@ -106,33 +107,12 @@
 									member.phone || "未填写手机号"
 								}}</text></view
 							><image class="qm-chevron" src="/static/business/v53/chevron.svg" /></view
-						><text
-							v-if="purpose === 'deduct'"
-							class="selector-caption"
-							:class="{ 'is-warning': memberStatus(member) === '低余次' }"
-							>{{ member.validCardCount }} 张可用次卡 ·
-							{{ memberCardCaption(member) }}</text
-						>
-					</button></view
+						></button></view
 				>
 				<view v-else class="qm-empty"
-					><text>{{
-						keyword
-							? "没有匹配的会员"
-							: purpose !== "deduct"
-								? "还没有会员"
-								: "暂无可扣次会员"
-					}}</text
-					><text>{{
-						keyword
-							? "试试其他姓名、手机号或微信昵称"
-							: purpose === "deduct"
-								? "先建立会员档案并为会员开通次卡。"
-								: purpose === "appointment"
-									? "先建立会员档案，再选择预约会员。"
-									: "先建立会员档案，再为会员开卡。"
-					}}</text
-					><qm-button v-if="!keyword" @click="create">新增会员</qm-button></view
+					><text>{{ keyword ? "没有匹配的会员" : "还没有会员" }}</text>
+					<text>{{ keyword ? "试试其他姓名、手机号或微信昵称" : "请先建立会员档案。" }}</text>
+					<qm-button v-if="!keyword" @click="create">新增会员</qm-button></view
 				>
 				<button
 					v-if="available.length > visibleCount"
@@ -141,28 +121,6 @@
 				>
 					显示更多会员
 				</button>
-				<template v-if="unavailable.length"
-					><text class="selector-unavailable-label">暂不可扣次</text
-					><view class="selector-list is-unavailable"
-						><view
-							v-for="member in unavailable.slice(0, visibleCount)"
-							:key="member.id"
-							class="selector-member"
-							><view class="qm-identity"
-								><view class="qm-avatar">{{ displayName(member).slice(0, 1) }}</view
-								><view class="selector-copy"
-									><text class="qm-identity__name">{{ displayName(member) }}</text
-									><text class="qm-identity__meta">{{
-										member.phone || "未填写手机号"
-									}}</text></view
-								><text class="selector-reason">{{ memberStatus(member) }}</text></view
-							></view
-						></view
-					></template
-				>
-				<text v-if="purpose === 'deduct'" class="qm-hint selector-hint"
-					>仅可选择有有效次卡且余次大于 0 的会员。</text
-				>
 			</template>
 		</template>
 		<qm-member-business-sheet ref="businessSheet" @saved="load" />
@@ -173,12 +131,8 @@ import { ref, computed, watch, nextTick, getCurrentInstance } from "vue";
 import { onLoad, onShow, onUnload } from "@dcloudio/uni-app";
 import { useCool } from "/@/cool";
 import MemberService from "../../service/member/info";
-import CardService from "../../service/member/card-account";
 import {
 	collectMemberPages,
-	hydrateMemberCards,
-	memberCardCaption,
-	memberStatus,
 	memberInitial,
 	sortMembersByName,
 	type DirectoryMember,
@@ -191,9 +145,8 @@ import QmAlphabetIndex from "./components/qm-alphabet-index.vue";
 import { initialAtScrollTop, type MemberGroupOffset } from "./utils/member-scroll-index";
 const { router } = useCool();
 const instance = getCurrentInstance();
-const service = new MemberService(),
-	cards = new CardService();
-const purpose = ref("deduct"),
+const service = new MemberService();
+const purpose = ref("consume"),
 	keyword = ref(""),
 	loading = ref(false),
 	error = ref(""),
@@ -208,7 +161,7 @@ let layoutSequence = 0;
 let groupOffsets: MemberGroupOffset[] = [];
 let initialized = false;
 let selectionToken = "";
-const matching = computed(() =>
+const available = computed(() =>
 	rows.value.filter(
 		(member) =>
 			!keyword.value ||
@@ -216,14 +169,6 @@ const matching = computed(() =>
 				value?.toLowerCase().includes(keyword.value.toLowerCase()),
 			),
 	),
-);
-const available = computed(() =>
-	purpose.value !== "deduct"
-		? matching.value
-		: matching.value.filter((member) => Number(member.validCardCount) > 0),
-);
-const unavailable = computed(() =>
-	purpose.value !== "deduct" ? [] : matching.value.filter((member) => !member.validCardCount),
 );
 const initialCounts = computed(() => {
 	const counts: Record<string, number> = {};
@@ -293,11 +238,7 @@ async function load() {
 			order: "lastConsumeTime",
 			sort: "desc",
 		});
-		rows.value = purpose.value === "appointment"
-			? sortMembersByName(members)
-			: purpose.value === "deduct"
-				? await hydrateMemberCards(members, (id) => cards.list({ memberId: id }) as any)
-				: members;
+		rows.value = purpose.value === "appointment" ? sortMembersByName(members) : members;
 	} catch (e: any) {
 		error.value = e?.message || "会员加载失败，请重试";
 	} finally {
@@ -318,10 +259,9 @@ function select(member: DirectoryMember) {
 		return;
 	}
 	if (purpose.value === "openCard") return businessSheet.value?.openCard(member);
-	if (purpose.value !== "openCard" && !member.validCardCount) return;
 	router.push({
 		path: "/pages/index/member-action",
-		query: { memberId: member.id, mode: purpose.value === "openCard" ? "openCard" : undefined },
+		query: { memberId: member.id },
 	});
 }
 function create() {
@@ -335,7 +275,7 @@ onLoad((query) => {
 			? "appointment"
 			: query?.purpose === "openCard"
 				? "openCard"
-				: "deduct";
+				: "consume";
 	selectionToken = query?.selectionToken || "";
 	load();
 });
@@ -368,6 +308,7 @@ onUnload(() => {
 	flex: 1;
 	height: 0;
 	min-height: 0;
+	padding-right: 36rpx;
 }
 .selector-scroll {
 	width: 100%;
@@ -387,10 +328,10 @@ onUnload(() => {
 .selector-index {
 	position: absolute;
 	top: 8rpx;
-	right: -28rpx;
+	right: -22rpx;
 	bottom: 8rpx;
 	z-index: 3;
-	width: 52rpx;
+	width: 48rpx;
 	pointer-events: none;
 }
 .selector-group {
@@ -405,6 +346,11 @@ onUnload(() => {
 	padding: 24rpx 26rpx !important;
 	margin-bottom: 16rpx !important;
 	text-align: left;
+	.qm-avatar {
+		width: 68rpx;
+		height: 68rpx;
+		font-size: 28rpx;
+	}
 }
 .selector-end {
 	display: block;
@@ -429,7 +375,7 @@ onUnload(() => {
 .selector-list {
 	padding: 0 26rpx;
 	background: var(--qm-surface);
-	border-radius: 38rpx;
+	border-radius: var(--qm-radius);
 }
 .selector-member {
 	display: block;
@@ -444,34 +390,6 @@ onUnload(() => {
 .selector-copy {
 	flex: 1;
 	min-width: 0;
-}
-.selector-caption {
-	display: block;
-	color: var(--qm-muted);
-	font-size: 23rpx;
-	margin-top: 16rpx;
-}
-.selector-caption.is-warning {
-	color: var(--qm-warning);
-}
-.selector-unavailable-label {
-	display: block;
-	margin: 48rpx 0 20rpx;
-	font-size: 26rpx;
-	color: var(--qm-muted);
-}
-.is-unavailable .qm-avatar {
-	background: var(--qm-paper);
-	color: var(--qm-muted);
-}
-.selector-reason {
-	font-size: 21rpx;
-	color: var(--qm-muted);
-}
-.selector-hint {
-	font-size: 22rpx;
-	margin-top: 28rpx;
-	line-height: 1.8;
 }
 .selector-skeleton {
 	margin-top: 30rpx;

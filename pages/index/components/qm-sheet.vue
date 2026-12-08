@@ -2,13 +2,13 @@
 	<cl-popup
 		:model-value="modelValue"
 		:direction="dialog ? 'center' : 'bottom'"
-		:size="dialog ? 'calc(100% - 76rpx)' : 'auto'"
+		:size="dialog ? 'calc(100% - 64rpx)' : 'auto'"
 		:show-header="false"
 		:padding="0"
 		:safe-area-bottom="false"
-		:border-radius="dialog ? '38rpx' : '44rpx 44rpx 0 0'"
-		background-color="#f8f5f0"
-		modal-background="rgba(33,22,46,.35)"
+		:border-radius="dialog ? '32rpx' : '40rpx 40rpx 0 0'"
+		:background-color="dialog ? '#ffffff' : '#f3f5f8'"
+		modal-background="rgba(43,35,56,.36)"
 		:close-on-click-modal="false"
 		:z-index="zIndex"
 		:offset-bottom="form ? keyboardInset : 0"
@@ -18,7 +18,7 @@
 	>
 		<view
 			:id="id"
-			class="chime-business qm-sheet"
+			class="chime-business chime-business--support qm-sheet"
 			:class="{ 'qm-sheet--dialog': dialog, 'qm-sheet--form': form }"
 			:style="
 				dialog
@@ -60,7 +60,6 @@
 </template>
 <script setup lang="ts">
 import { ref, nextTick, watch, onMounted, onBeforeUnmount } from "vue";
-import { holdSheetTabbar, releaseSheetTabbar } from "../utils/sheet-tabbar";
 import { useMiniNavigation } from "../utils/use-mini-navigation";
 const props = withDefaults(
 	defineProps<{
@@ -127,7 +126,6 @@ function keyboardChanged(event: { height: number }) {
 }
 function closed() {
 	if (props.modelValue) return;
-	releaseSheetTabbar(id);
 	emit("closed");
 }
 onMounted(() => {
@@ -222,7 +220,6 @@ watch(
 		if (visible && !props.dialog) {
 			baseHeight = 0;
 			keyboardHeight = 0;
-			if (props.form) holdSheetTabbar(id);
 			measure();
 		} else if (!visible && wasVisible && props.form) {
 			uni.hideKeyboard();
@@ -242,7 +239,6 @@ watch(
 	{ immediate: true },
 );
 onBeforeUnmount(() => {
-	releaseSheetTabbar(id);
 	// #ifdef MP-WEIXIN
 	if (!props.dialog) {
 		if (props.form) uni.offKeyboardHeightChange(keyboardChanged);
@@ -268,15 +264,15 @@ onBeforeUnmount(() => {
 	flex-direction: column;
 	max-height: 84vh;
 	max-height: 84dvh;
-	background: #f8f5f0;
-	border-radius: 44rpx 44rpx 0 0;
+	background: var(--qm-paper);
+	border-radius: 40rpx 40rpx 0 0;
 	overflow: hidden;
 }
 .qm-sheet__handle {
 	width: 66rpx;
 	height: 8rpx;
 	border-radius: 8rpx;
-	background: #d5cbdc;
+	background: #d4c8e5;
 	margin: 18rpx auto 0;
 	flex-shrink: 0;
 }
@@ -284,15 +280,16 @@ onBeforeUnmount(() => {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding: 10rpx 38rpx 16rpx;
-	font-size: 33rpx;
-	font-weight: 550;
+	padding: 8rpx var(--qm-gutter) 12rpx;
+	font-size: 32rpx;
+	font-weight: 650;
 	flex-shrink: 0;
 	button {
-		width: 80rpx;
-		height: 80rpx;
+		flex-shrink: 0;
+		width: 88rpx;
+		height: 88rpx;
 		font-size: 40rpx;
-		color: #615e6a;
+		color: var(--qm-muted);
 	}
 }
 .qm-sheet__body {
@@ -300,11 +297,12 @@ onBeforeUnmount(() => {
 	max-height: 65vh;
 	flex: 1;
 	box-sizing: border-box;
-	padding: 0 38rpx 10rpx;
+	padding: 0 var(--qm-gutter) 10rpx;
 }
 .qm-sheet__footer {
-	padding: 22rpx 38rpx calc(28rpx + env(safe-area-inset-bottom));
-	background: #fffefd;
+	padding: 16rpx var(--qm-gutter) calc(16rpx + env(safe-area-inset-bottom));
+	background: var(--qm-surface);
+	border-top: 1px solid var(--qm-line);
 	flex-shrink: 0;
 }
 .qm-sheet--form {
@@ -321,13 +319,13 @@ onBeforeUnmount(() => {
 	}
 }
 .qm-sheet--dialog {
-	border-radius: 38rpx;
-	background: #fffefd;
+	border-radius: var(--qm-radius);
+	background: var(--qm-surface);
 	.qm-sheet__header {
 		justify-content: center;
 		text-align: center;
 		padding: 44rpx 34rpx 24rpx;
-		font-size: 36rpx;
+		font-size: 34rpx;
 	}
 	.qm-sheet__body {
 		padding: 0 32rpx 10rpx;
@@ -335,6 +333,7 @@ onBeforeUnmount(() => {
 	}
 	.qm-sheet__footer {
 		padding: 22rpx 32rpx 34rpx;
+		border-top: 0;
 	}
 }
 </style>

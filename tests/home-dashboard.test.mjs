@@ -10,8 +10,10 @@ const source = await readFile(
 const { outputText } = ts.transpileModule(source, {
 	compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 });
-const { businessDate, consumeComparison, consumeTrend, trendGeometry, validateDashboardSummary } =
-	await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+const {
+	businessDate, consumeComparison, consumeTrend, smoothTrendTrace,
+	trendContours, trendGeometry, validateDashboardSummary,
+} = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
 
 function summary(extra = {}) {
 	return {
@@ -115,4 +117,19 @@ test("zero and single-point charts have finite coordinates and no artificial upw
 	assert.match(zero.path, /^M 4 116 L 163 116 L 322 116$/);
 	assert.deepEqual(trendGeometry([2]).end, [163, 16]);
 	assert.equal(trendGeometry([]).path, "");
+});
+
+test("the smooth chart stays between recorded values and preserves a flat zero baseline", () => {
+	const observations = [10, 10, 0, 9, 10].map((y, index) => ({ x: index * 25, y }));
+	const trace = smoothTrendTrace(observations);
+	for (const { x, y } of trace) {
+		const interval = Math.min(observations.length - 2, Math.floor(x / 25));
+		const bounds = [observations[interval].y, observations[interval + 1].y];
+		assert.ok(y >= Math.min(...bounds) - 1e-9 && y <= Math.max(...bounds) + 1e-9);
+	}
+	assert.deepEqual(trace.at(-1), observations.at(-1));
+	assert.deepEqual(trendContours(observations.slice(0, 1), 100, 10, 2), { area: "", ink: "" });
+	const paths = trendContours(observations, 100, 10, 2);
+	assert.match(paths.area, /^polygon\(0\.00% 100\.00%/);
+	assert.doesNotMatch(paths.ink, /NaN|Infinity/);
 });

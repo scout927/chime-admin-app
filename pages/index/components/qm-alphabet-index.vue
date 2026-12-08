@@ -2,6 +2,7 @@
 	<view
 		v-if="visibleLetters.length"
 		class="qm-alphabet-index"
+		:class="{ 'qm-alphabet-index--directory': appearance === 'directory' }"
 		role="group"
 		aria-label="按姓名首字母定位会员"
 		@touchmove.stop.prevent="moveTouch"
@@ -52,6 +53,7 @@ const props = withDefaults(
 		modelValue: string;
 		counts: Record<string, number>;
 		disabled?: boolean;
+		appearance?: "directory";
 	}>(),
 	{ disabled: false },
 );
@@ -103,7 +105,7 @@ function moveToY() {
 	if (!bounds.length || y == null || !Number.isFinite(y)) return;
 	const index = bounds.findIndex((rect) => y < rect.bottom);
 	const letter = visibleLetters.value[index === -1 ? bounds.length - 1 : index];
-	if (!letter || letter === pressedLetter.value) return;
+	if (!letter || !props.counts[letter] || letter === pressedLetter.value) return;
 	press(letter);
 	activate(letter);
 }
@@ -230,6 +232,18 @@ function activate(letter: string) {
 	height: 30rpx;
 	border-radius: 50%;
 	line-height: 1;
+}
+.qm-alphabet-index--directory {
+	justify-content: flex-start;
+	.qm-alphabet-index__item {
+		max-height: 34rpx;
+		color: #777380;
+		&.is-active .qm-alphabet-index__letter,
+		&.is-pressing .qm-alphabet-index__letter {
+			color: var(--qm-brand, #7145b9);
+			background: transparent;
+		}
+	}
 }
 .qm-alphabet-index__preview {
 	position: absolute;

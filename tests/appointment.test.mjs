@@ -195,3 +195,18 @@ test("member selection keeps schedule fields; switching to manual clears associa
 	a.selectAppointmentMember(form, { id: 0, name: "无效" });
 	assert.equal(form.memberId, 5);
 });
+
+test("editing an appointment includes only its own saved project and preserves the original duration", () => {
+	const previous = { projectId: 9, projectName: "旧项目", projectColor: "gold",
+		startTime: "2026-12-02 23:00:00", endTime: "2026-12-03 00:30:00" };
+	const options = a.appointmentProjectOptions(projects, previous);
+	assert.deepEqual(options.map((p) => p.id), [1, 9]);
+	assert.equal(options[1].name, "旧项目");
+	assert.equal(options[1].durationMinutes, 90);
+	assert.equal(a.appointmentProjectOptions([], previous)[0].id, 9);
+	assert.equal(a.appointmentProjectOptions(projects, null), projects);
+	const renamed = a.appointmentProjectOptions([...projects, { id: 9, name: "新名称", durationMinutes: 30 }], previous);
+	assert.equal(renamed.length, 2);
+	assert.equal(renamed[1].name, "旧项目");
+	assert.equal(renamed[1].durationMinutes, 90);
+});

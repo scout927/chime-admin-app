@@ -15,6 +15,7 @@
 	--qm-warning: #835b2d;
 	--qm-warning-bg: #f6ecda;
 	--qm-danger: #9e4653;
+	--qm-tabbar-row-height: 88rpx;
 	color: var(--qm-ink);
 	font-family: "BeautyOS Noto Sans SC", "PingFang SC", sans-serif;
 	font-size: 28rpx;
@@ -104,19 +105,19 @@
 	.cl-select-inner,
 	.cl-select-date__value.is-border {
 		border: 1px solid var(--qm-line) !important;
-		border-radius: 23rpx !important;
-		background: var(--qm-paper) !important;
-		min-height: 88rpx;
+		border-radius: var(--qm-control-radius, 23rpx) !important;
+		background: var(--qm-field-bg, var(--qm-paper)) !important;
+		min-height: var(--qm-control-height, 88rpx);
 		box-sizing: border-box;
 	}
 	.cl-input {
-		height: 92rpx;
-		padding: 0 24rpx;
+		height: var(--qm-control-height, 92rpx);
+		padding: 0 var(--qm-input-padding-x, 24rpx);
 	}
 	.cl-input__inner,
 	.cl-textarea__inner,
 	.cl-select-date__value {
-		font-size: 28rpx;
+		font-size: var(--qm-input-font-size, 28rpx);
 		color: var(--qm-ink);
 	}
 	.cl-textarea {
@@ -190,6 +191,7 @@
 		min-width: 0;
 		> text {
 			display: block;
+			overflow-wrap: anywhere;
 		}
 		> text:first-child {
 			font-weight: 500;
@@ -419,7 +421,93 @@
 	}
 }
 
-/* V5.3 shared layout and interaction states. */
+.chime-business.chime-business--support {
+	--qm-paper: #f3f5f8;
+	--qm-surface: #fff;
+	--qm-ink: #2b2338;
+	--qm-deep: #49386d;
+	--qm-muted: #686474;
+	--qm-line: #eeeaf2;
+	--qm-brand: #7145b9;
+	--qm-lilac: #efe6fc;
+	--qm-cream: #fbf1de;
+	--qm-field-bg: #f7f6fa;
+	--qm-radius: 32rpx;
+	--qm-control-radius: 24rpx;
+	--qm-gutter: 32rpx;
+
+	.qm-panel,
+	.qm-form-section {
+		margin-bottom: 24rpx;
+	}
+
+	.qm-panel {
+		border-radius: var(--qm-radius);
+	}
+
+	.qm-heading,
+	.qm-section-title {
+		color: var(--qm-ink);
+		font-size: 30rpx;
+		font-weight: 600;
+	}
+
+	.qm-menu {
+		gap: 0;
+		padding: 0 24rpx;
+		border-radius: var(--qm-radius);
+		background: var(--qm-surface);
+	}
+
+	.qm-menu > .qm-row {
+		padding: 20rpx 0;
+		border-radius: 0;
+		border-bottom: 1px solid var(--qm-line);
+		min-height: 104rpx;
+
+		&:last-child {
+			border-bottom: 0;
+		}
+	}
+
+	.qm-menu-icon {
+		width: 56rpx;
+		height: 56rpx;
+		border-radius: 16rpx;
+
+		image {
+			width: 32rpx;
+			height: 32rpx;
+		}
+	}
+
+	.qm-chip.is-active {
+		border-color: transparent;
+		font-weight: 600;
+	}
+
+	.qm-search {
+		border-color: transparent;
+		box-sizing: border-box;
+
+		> button {
+			flex-shrink: 0;
+			min-width: 64rpx;
+			min-height: 80rpx;
+			color: var(--qm-muted);
+		}
+
+		&:focus-within {
+			border-color: var(--qm-brand);
+		}
+	}
+
+	.qm-skeleton {
+		background: #eae5f1;
+	}
+}
+
+/* Shared layout and interaction states. */
 .chime-business {
 	button {
 		transition:
@@ -444,7 +532,7 @@
 	}
 	.qm-form-section {
 		padding: 30rpx;
-		border-radius: 38rpx;
+		border-radius: var(--qm-radius, 38rpx);
 		background: var(--qm-surface);
 		margin-bottom: 30rpx;
 	}

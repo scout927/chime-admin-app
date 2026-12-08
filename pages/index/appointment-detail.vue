@@ -1,12 +1,12 @@
 <template>
-	<qm-page title="预约详情" :busy="cancelling || addingCalendar">
+	<qm-page tone="sky" title="预约详情" :busy="cancelling || addingCalendar">
 		<view v-if="loading" class="qm-skeleton" />
 		<view v-else-if="error" class="qm-empty"
 			><text>预约加载失败</text><text>{{ error }}</text
 			><qm-button @click="load">重新加载</qm-button></view
 		>
 		<template v-else-if="row">
-			<view class="qm-panel appointment-detail" :class="'is-' + row.projectColor"
+			<view class="qm-panel appointment-detail" :style="itemColorStyle(row.projectColor)"
 				><view class="appointment-detail__heading"
 					><text>{{ row.customerName }}</text
 					><text class="appointment-status">{{
@@ -24,7 +24,7 @@
 					><text>预约会员</text
 					><text>会员 · {{ row.memberPhone || "未填写手机号" }}</text></view
 				><view class="qm-kv"
-					><text>预约项目</text><text>{{ row.projectName }}</text></view
+					><text>服务项目</text><text>{{ row.projectName }}</text></view
 				><view class="qm-kv"
 					><text>开始时间</text><text>{{ row.startTime.slice(0, 16) }}</text></view
 				><view class="qm-kv"
@@ -93,6 +93,7 @@ import { useCool } from "/@/cool";
 import AppointmentService from "../../service/appointment/schedule";
 import type { Appointment } from "../../service/appointment/schedule";
 import { dateLabel, appointmentTime, durationLabel, appointmentPhoneCalendarEventFromRow, phoneCalendarFailure } from "./utils/appointment";
+import { itemColorStyle } from "./utils/consume-item";
 import QmPage from "./components/qm-page.vue";
 import QmButton from "./components/qm-button.vue";
 import QmConfirm from "./components/qm-confirm.vue";
@@ -195,22 +196,14 @@ onLoad((q) => {
 onShow(load);
 </script>
 <style scoped lang="scss">
-.appointment-detail {
+.qm-panel.appointment-detail {
 	padding: 32rpx;
+	background: var(--item-surface);
 	> text {
 		display: block;
 		color: var(--qm-muted);
 		font-size: 25rpx;
 		margin-top: 10rpx;
-	}
-	&.is-purple {
-		background: var(--qm-lilac);
-	}
-	&.is-gold {
-		background: var(--qm-cream);
-	}
-	&.is-green {
-		background: var(--qm-success-bg);
 	}
 	> .appointment-detail__time {
 		font-size: 44rpx;

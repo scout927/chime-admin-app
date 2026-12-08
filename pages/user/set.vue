@@ -44,7 +44,7 @@
 					>
 						<image
 							class="profile-menu-icon"
-							:src="'/static/business/v53/' + item.icon + '.svg'"
+							:src="'/static/my/' + item.icon + '.svg'"
 							mode="aspectFit"
 						/><view class="qm-row__copy"
 							><text>{{ item.label }}</text></view
@@ -109,8 +109,8 @@ const entries = computed(() =>
 );
 const documents = [
 	{ label: "关于千绵美学", icon: "info", path: "/pages/user/about" },
-	{ label: "用户协议", icon: "doc", key: "userAgreement" },
-	{ label: "隐私政策", icon: "lock", key: "privacyPolicy" },
+	{ label: "用户协议", icon: "agreement", key: "userAgreement" },
+	{ label: "隐私政策", icon: "privacy", key: "privacyPolicy" },
 ];
 function openDocument(item: any) {
 	router.push(
@@ -167,8 +167,12 @@ onLoad((q) => {
 	font-size: 26rpx;
 }
 .profile-menu-icon {
-	width: 38rpx;
-	height: 38rpx;
+	width: 56rpx;
+	height: 56rpx;
+	box-sizing: border-box;
+	padding: 12rpx;
+	border-radius: 16rpx;
+	background: var(--qm-lilac);
 	flex-shrink: 0;
 }
 .profile-menu .qm-row {

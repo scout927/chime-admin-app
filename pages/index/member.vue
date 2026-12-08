@@ -1,28 +1,27 @@
 <template>
-	<cl-page background-color="#f8f5f0" status-bar-background="#f8f5f0">
-		<view class="chime-business member-page" :style="{ top: statusBarHeight + 'px' }">
+	<cl-page background-color="#f2f5f7" :status-bar="false">
+		<view class="chime-business member-page" :style="{ paddingTop: statusBarHeight + 'px' }">
+			<image
+				class="member-background"
+				src="/static/member/directory-header.png"
+				mode="scaleToFill"
+				aria-hidden="true"
+			/>
 			<view class="member-controls">
 				<view
 					class="member-main-header"
-					:style="
-						navigation.enabled
-							? {
-									minHeight: navigation.barHeight + 'px',
-									paddingRight: 'calc(' + navigation.sideInset + 'px - 38rpx)',
-								}
-							: {}
-					"
+					:style="navigation.enabled ? { height: navigation.barHeight + 'px' } : {}"
 				>
-					<view class="member-heading"
-						><view><text>千绵美学</text><text>会员</text></view></view
-					>
+					<text class="member-heading">会员</text>
 				</view>
 				<view class="member-search-row">
 					<view class="qm-search">
-						<image src="/static/business/v53/search.svg" class="search-icon" />
+						<image src="/static/member/search.svg" class="search-icon" aria-hidden="true" />
 						<input
 							v-model.trim="filters.keyWord"
 							placeholder="姓名 / 手机号 / 微信昵称"
+							aria-label="搜索会员姓名、手机号或微信昵称"
+							placeholder-style="color: #a8a5b0"
 							confirm-type="search"
 							@confirm="reload"
 						/>
@@ -38,12 +37,14 @@
 						</button>
 					</view>
 					<button class="member-create" aria-label="新增会员" @tap="create">
-						<image src="/static/business/v53/plus.svg" mode="aspectFit" /><text
-							>新增</text
-						>
+						<view class="member-create-icon" aria-hidden="true">
+							<image src="/static/business/v53/plus.svg" mode="aspectFit" />
+						</view>
+						<text>新增</text>
 					</button>
 				</view>
 				<qm-tabs
+					appearance="directory"
 					:model-value="category"
 					:options="categories"
 					label="会员分类"
@@ -73,14 +74,19 @@
 						>
 							即将到期
 						</button></view
-					><button @tap="openFilter">
-						<image src="/static/business/v53/sort.svg" mode="aspectFit" />{{
-							filterCount ? "筛选 · " + filterCount : "姓名 A–Z"
-						}}
+					><button
+						class="member-filter-trigger"
+						:class="{ 'is-active': filterCount > 0 }"
+						:aria-label="filterCount ? '筛选会员，已应用 ' + filterCount + ' 项' : '筛选会员'"
+						:aria-expanded="filterVisible"
+						@tap="openFilter"
+					>
+						<image src="/static/business/v53/sort.svg" mode="aspectFit" aria-hidden="true" />
+						<text v-if="filterCount" aria-hidden="true">{{ filterCount }}</text>
 					</button></view
 				>
 				<view v-if="memberAction" class="qm-notice member-choice"
-					><text>{{ memberAction === "openCard" ? "选择开卡会员" : "选择扣次会员" }}</text
+					><text>{{ memberAction === "openCard" ? "选择开卡会员" : "选择消费会员" }}</text
 					><button @tap="memberAction = undefined">取消</button></view
 				><view class="member-toolbar" role="status" aria-live="polite"
 					><text>{{
@@ -102,7 +108,7 @@
 					:scroll-into-view="scrollTarget"
 					:refresher-enabled="!loading || refreshing"
 					:refresher-triggered="refreshing"
-					refresher-background="#f8f5f0"
+					refresher-background="#f2f5f7"
 					:aria-busy="loading"
 					@scroll="onListScroll"
 					@touchstart="onListTouchStart"
@@ -129,7 +135,6 @@
 									class="qm-panel member-card"
 									:class="{
 										'is-low': memberStatus(item) === '低余次',
-										'is-muted': item.cards && !(item.validCardCount > 0),
 									}"
 									@tap="detail(item)"
 								>
@@ -164,7 +169,7 @@
 										>{{
 											memberAction === "openCard"
 												? "为此会员开卡"
-												: "为此会员扣次"
+												: "为此会员登记消费"
 										}}
 										›</text
 									>
@@ -206,14 +211,13 @@
 						:model-value="initial"
 						:counts="initialCounts"
 						:disabled="loading"
+						appearance="directory"
 						@change="setInitial"
 					/>
 				</view>
 			</view>
 		</view>
-		<!-- #ifndef MP-WEIXIN -->
 		<tabbar design />
-		<!-- #endif -->
 		<qm-sheet v-model="filterVisible" title="筛选会员"
 			><view
 				v-for="group in filterGroups"
@@ -258,9 +262,7 @@ import { onShow, onHide } from "@dcloudio/uni-app";
 import dayjs from "dayjs";
 import { useCool } from "/@/cool";
 import MemberService from "../../service/member/info";
-// #ifndef MP-WEIXIN
 import Tabbar from "./components/tabbar.vue";
-// #endif
 import QmButton from "./components/qm-button.vue";
 import QmTabs from "./components/qm-tabs.vue";
 import QmSheet from "./components/qm-sheet.vue";
@@ -329,7 +331,7 @@ const list = ref<any[]>([]),
 	refreshing = ref(false),
 	error = ref(""),
 	finished = ref(false),
-	memberAction = ref<"openCard" | "deduct">(),
+	memberAction = ref<"openCard" | "consume">(),
 	filterVisible = ref(false);
 const pagination = reactive({ page: 1, size: 15, total: 0 }),
 	filters = reactive({
@@ -582,10 +584,7 @@ function detail(item: any) {
 	if (memberAction.value) {
 		router.push({
 			path: "/pages/index/member-action",
-			query: {
-				memberId: item.id,
-				mode: memberAction.value === "openCard" ? "openCard" : undefined,
-			},
+			query: { memberId: item.id },
 		});
 	} else router.push({ path: "/pages/index/member-detail", query: { id: item.id } });
 }
@@ -609,7 +608,7 @@ function pending() {
 	if (action === "addMember") {
 		memberAction.value = undefined;
 		create();
-	} else memberAction.value = action;
+	} else memberAction.value = action === "openCard" ? "openCard" : "consume";
 }
 function markDirty() {
 	cardCache.clear();
@@ -650,27 +649,43 @@ onHide(() => {
 </script>
 <style scoped lang="scss">
 .member-page {
+	--qm-paper: #f2f5f7;
+	--qm-surface: #fff;
+	--qm-ink: #2b2338;
+	--qm-muted: #686474;
+	--qm-directory-muted: #878491;
+	--qm-brand: #7145b9;
+	--qm-lilac: #efe6fa;
 	position: fixed;
+	top: 0;
 	right: 0;
-	bottom: 0;
+	bottom: calc(var(--qm-tabbar-row-height) + env(safe-area-inset-bottom, 0px));
 	left: 0;
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
-	padding: 30rpx 38rpx 20rpx;
-	/* #ifndef MP-WEIXIN */
-	bottom: calc(130rpx + env(safe-area-inset-bottom) + 1px);
-	/* #endif */
-	/* #ifdef MP-WEIXIN */
-	padding-top: 0;
-	/* #endif */
+	padding: 0 32rpx;
+	background: var(--qm-paper);
+}
+.member-background {
+	position: absolute;
+	top: 0;
+	left: 0;
+	display: block;
+	width: 100%;
+	height: 380rpx;
+	pointer-events: none;
 }
 .member-controls {
+	position: relative;
 	flex-shrink: 0;
 }
 .member-main-header {
 	display: flex;
 	align-items: center;
+	justify-content: center;
+	min-height: 88rpx;
+	margin-bottom: 22rpx;
 	box-sizing: border-box;
 }
 .member-results {
@@ -678,6 +693,7 @@ onHide(() => {
 	flex: 1;
 	height: 0;
 	min-height: 0;
+	padding-right: 36rpx;
 }
 .member-scroll {
 	width: 100%;
@@ -696,36 +712,22 @@ onHide(() => {
 /* #endif */
 .member-index {
 	position: absolute;
-	top: 8rpx;
-	right: -28rpx;
+	top: -46rpx;
+	right: -22rpx;
 	bottom: 8rpx;
 	z-index: 3;
-	width: 52rpx;
+	width: 48rpx;
 	pointer-events: none;
 }
 .member-loading .qm-skeleton {
-	height: 184rpx;
-	border-radius: 38rpx;
+	height: 180rpx;
+	border-radius: 32rpx;
 	margin-bottom: 16rpx;
 }
 .member-heading {
-	width: 100%;
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	margin: 6rpx 0 26rpx;
-	> view > text {
-		display: block;
-		font-size: 21rpx;
-		color: var(--qm-muted);
-	}
-	> view > text + text {
-		font-size: 50rpx;
-		line-height: 1.4;
-		font-weight: 700;
-		color: var(--qm-deep);
-		margin-top: 8rpx;
-	}
+	font-size: 32rpx;
+	font-weight: 700;
+	line-height: 1.4;
 }
 .member-search-row {
 	display: flex;
@@ -734,6 +736,17 @@ onHide(() => {
 	.qm-search {
 		flex: 1;
 		min-width: 0;
+		gap: 12rpx;
+		padding: 0 24rpx;
+		border: 0;
+		box-sizing: border-box;
+		input {
+			font-size: 28rpx;
+		}
+		button {
+			min-width: 48rpx;
+			min-height: 64rpx;
+		}
 	}
 }
 .member-create {
@@ -741,29 +754,39 @@ onHide(() => {
 	align-items: center;
 	justify-content: center;
 	flex-shrink: 0;
-	gap: 5rpx;
-	padding: 0 24rpx;
+	gap: 8rpx;
+	padding: 0 28rpx;
 	min-height: 88rpx;
 	color: var(--qm-on-brand);
 	background: var(--qm-brand);
 	border-radius: 24rpx;
 	font-size: 28rpx;
 	image {
-		width: 26rpx;
-		height: 26rpx;
+		width: 20rpx;
+		height: 20rpx;
 		filter: brightness(0) invert(1);
 	}
 }
+.member-create-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 28rpx;
+	height: 28rpx;
+	border: 1.5px solid currentColor;
+	border-radius: 50%;
+}
 .search-icon {
-	width: 36rpx;
-	height: 36rpx;
+	width: 32rpx;
+	height: 32rpx;
+	flex-shrink: 0;
 }
 .member-quick-filters {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 12rpx;
-	margin: 20rpx 0 16rpx;
+	margin: 22rpx 0 12rpx;
 	> view {
 		display: flex;
 		gap: 14rpx;
@@ -773,53 +796,78 @@ onHide(() => {
 		display: flex;
 		align-items: center;
 		gap: 8rpx;
-		font-size: 22rpx;
-		color: var(--qm-muted);
-		min-height: 60rpx;
+		font-size: 24rpx;
+		color: var(--qm-directory-muted);
+		min-height: 42rpx;
 	}
 	> view button {
-		padding: 10rpx 26rpx;
+		padding: 2rpx 18rpx;
 		background: var(--qm-surface);
 		border-radius: 999rpx;
+	}
+	.member-filter-trigger {
+		flex-shrink: 0;
+		justify-content: center;
+		min-width: 64rpx;
+		min-height: 56rpx;
+		border-radius: 999rpx;
+		image {
+			width: 36rpx;
+			height: 36rpx;
+		}
 	}
 	.is-active {
 		color: var(--qm-brand);
 		background: var(--qm-lilac);
 	}
-	image {
-		width: 28rpx;
-		height: 28rpx;
-	}
 }
 .member-toolbar {
-	font-size: 23rpx;
-	color: var(--qm-muted);
-	margin: 16rpx 0 18rpx;
+	font-size: 24rpx;
+	line-height: 1.4;
+	color: var(--qm-directory-muted);
+	margin: 0 0 8rpx;
 }
 .member-card {
 	display: block;
 	width: 100%;
-	padding: 24rpx 26rpx !important;
+	padding: 20rpx 22rpx !important;
+	border-radius: 32rpx;
 	text-align: left;
 	margin-bottom: 16rpx !important;
+	.qm-identity {
+		gap: 16rpx;
+	}
+	.qm-avatar {
+		width: 68rpx;
+		height: 68rpx;
+		font-size: 26rpx;
+		background: var(--qm-lilac);
+		color: var(--qm-brand);
+	}
 }
 .member-group {
-	padding: 12rpx 4rpx 16rpx;
+	padding: 4rpx 0 8rpx;
 	font-size: 24rpx;
-	font-weight: 600;
-	color: var(--qm-muted);
+	color: var(--qm-directory-muted);
 }
 .member-copy {
 	flex: 1;
 	min-width: 0;
 	.qm-identity__name {
-		font-weight: 500;
-		font-size: 29rpx;
+		font-weight: 650;
+		font-size: 30rpx;
+		line-height: 1.4;
+		overflow-wrap: anywhere;
+	}
+	.qm-identity__meta {
+		margin-top: 0;
+		font-size: 24rpx;
 	}
 	.qm-tag {
 		margin-left: 12rpx;
 		font-size: 20rpx;
 		font-weight: 400;
+		vertical-align: middle;
 	}
 }
 .member-balance {
@@ -827,43 +875,34 @@ onHide(() => {
 	white-space: nowrap;
 	> text {
 		display: block;
-		color: var(--qm-deep);
-		font-size: 43rpx;
-		font-weight: 700;
+		color: var(--qm-brand);
+		font-size: 36rpx;
+		font-weight: 650;
 		line-height: 1.2;
 		text {
-			font-size: 22rpx;
+			font-size: 24rpx;
 			font-weight: 400;
-			margin-left: 4rpx;
+			color: var(--qm-ink);
 		}
 	}
 	> text + text {
-		font-size: 21rpx;
+		font-size: 23rpx;
 		font-weight: 400;
 		color: var(--qm-muted);
-		margin-top: 10rpx;
+		margin-top: 6rpx;
 	}
 }
 .member-card.is-low .member-balance > text:first-child {
 	color: var(--qm-warning);
 }
-.member-card.is-low .qm-avatar {
-	background: var(--qm-cream);
-	color: var(--qm-warning);
-}
-.member-card.is-muted .qm-avatar {
-	background: var(--qm-paper);
-	color: var(--qm-muted);
-}
-.member-card.is-muted .member-balance > text:first-child {
-	color: var(--qm-muted);
-}
 .member-meta {
 	display: flex;
 	justify-content: space-between;
 	gap: 14rpx;
-	margin-top: 20rpx;
-	font-size: 22rpx;
+	margin: 10rpx 0 0 84rpx;
+	padding-top: 10rpx;
+	border-top: 1px solid #f0eef3;
+	font-size: 24rpx;
 	color: var(--qm-muted);
 	> text:first-child {
 		flex: 1;

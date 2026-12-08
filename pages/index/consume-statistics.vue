@@ -34,17 +34,17 @@
 		<scroll-view scroll-x class="records-types"
 			><view
 				><button
-					v-for="type in consumeTypes"
-					:key="type"
+					v-for="option in settlementFilters"
+					:key="option.value"
 					class="qm-chip"
-					:class="{ 'is-active': consumeType === type }"
-					:aria-pressed="consumeType === type"
+					:class="{ 'is-active': settlementMode === option.value }"
+					:aria-pressed="settlementMode === option.value"
 					@tap="
-						consumeType = type;
+						settlementMode = option.value;
 						reload();
 					"
 				>
-					{{ type || "全部" }}
+					{{ option.label }}
 				</button></view
 			></scroll-view
 		>
@@ -72,10 +72,10 @@
 			><button v-for="row in rows" :key="row.id" class="records-item" @tap="detail(row)">
 				<view class="records-item-heading"
 					><text>{{ name(row) }}</text
-					><text :class="{ 'records-deduct': row.cardAccountId }">{{
-						row.cardAccountId ? "−" + row.consumeTimes + " 次" : row.receiptAmount == null ? "金额未记录" : formatReceiptAmount(row.receiptAmount)
+					><text :class="{ 'records-deduct': isCardRecord(row) }">{{
+						settlementValue(row)
 					}}</text></view
-				><text class="records-item-desc">{{ row.cardName || row.consumeType }}</text
+				><text class="records-item-desc">{{ row.serviceItemName || "服务项目未记录" }} · {{ settlementLabel(row) }}</text
 				><text class="records-item-time">{{ formatTime(row.consumeTime) }}</text>
 			</button></view
 		>
@@ -86,20 +86,34 @@
 		<button v-if="rows.length && !finished" class="qm-inline" :disabled="loading" @tap="more">
 			{{ loading ? "正在加载…" : "加载更多" }}
 		</button>
-		<template #footer><qm-button @click="add">＋ 新增消费</qm-button></template>
-		<qm-sheet v-model="dateVisible" title="筛选消费日期"
-			><view class="qm-field"
-				><text class="qm-label">开始日期</text
-				><cl-select-date v-model="draftStart" :mode="dateMode" format="YYYY-MM-DD" /></view
-			><view class="qm-field"
-				><text class="qm-label">结束日期</text
-				><cl-select-date v-model="draftEnd" :mode="dateMode" format="YYYY-MM-DD" /></view
-			><text class="qm-hint">包含开始和结束当天的消费记录</text
-			><view v-if="dateError" class="qm-error" role="alert">{{ dateError }}</view
-			><template #footer
-				><qm-button @click="applyDate">查看记录</qm-button></template
-			></qm-sheet
-		>
+		<template #footer>
+			<view class="qm-pair">
+				<qm-button variant="secondary" @click="router.push('/pages/index/consume-form')">散客消费</qm-button>
+				<qm-button @click="router.push({ path: '/pages/index/member-select', query: { purpose: 'consume' } })">会员消费</qm-button>
+			</view>
+		</template>
+		<qm-sheet v-model="dateVisible" title="筛选消费日期">
+			<view class="records-date-fields">
+				<button :class="{ 'is-active': dateField === 'start' }" :aria-pressed="dateField === 'start'" @tap="dateField = 'start'">
+					<text>开始日期</text><text>{{ draftStart.replace(/-/g, '.') }}</text>
+				</button>
+				<text class="records-date-separator">至</text>
+				<button :class="{ 'is-active': dateField === 'end' }" :aria-pressed="dateField === 'end'" @tap="dateField = 'end'">
+					<text>结束日期</text><text>{{ draftEnd ? draftEnd.replace(/-/g, '.') : '请选择' }}</text>
+				</button>
+			</view>
+			<text class="records-date-guide" aria-live="polite">{{ dateField === 'start' ? '请选择开始日期' : '请选择结束日期，可再次点击开始日选择单日' }}</text>
+			<qm-date-calendar
+				v-if="dateVisible"
+				:model-value="dateField === 'start' ? draftStart : draftEnd || draftStart"
+				:min-date="dateField === 'end' ? draftStart : undefined"
+				:range="{ start: draftStart, end: draftEnd }"
+				@update:model-value="selectDate"
+			/>
+			<text class="qm-hint records-date-hint">包含开始和结束当天的消费记录</text>
+			<view v-if="dateError" class="qm-error" role="alert">{{ dateError }}</view>
+			<template #footer><qm-button :disabled="!draftStart || !draftEnd" @click="applyDate">查看记录</qm-button></template>
+		</qm-sheet>
 	</qm-page>
 </template>
 <script setup lang="ts">
@@ -108,20 +122,20 @@ import { onShow, onLoad, onReachBottom, onPullDownRefresh } from "@dcloudio/uni-
 import dayjs from "dayjs";
 import { useCool } from "/@/cool";
 import Service from "../../service/member/consume-record";
-import { formatReceiptAmount } from "./utils/receipt-amount";
+import { isCardRecord, settlementFilters, settlementLabel, settlementValue } from "./utils/consume-settlement";
 import QmPage from "./components/qm-page.vue";
 import QmButton from "./components/qm-button.vue";
 import QmTabs from "./components/qm-tabs.vue";
 import QmSheet from "./components/qm-sheet.vue";
+import QmDateCalendar from "./components/qm-date-calendar.vue";
 import { collectConsumeSummary } from "./utils/consume-summary";
 const { router } = useCool(),
 	service = new Service();
-const consumeType = ref(""),
+const settlementMode = ref(""),
 	totals = ref<{ count: number; times: number } | null>(null),
 	totalsLoading = ref(false),
 	totalsError = ref("");
 let totalsGeneration = 0;
-const consumeTypes = ["", "会员次卡", "美团团购", "抖音新客福利", "纹绣", "眼线", "美睫"];
 const keyword = ref(""),
 	start = ref(dayjs().startOf("month").format("YYYY-MM-DD")),
 	end = ref(dayjs().format("YYYY-MM-DD")),
@@ -137,13 +151,13 @@ const keyword = ref(""),
 	draftStart = ref(""),
 	draftEnd = ref(""),
 	dateError = ref("");
+const dateField = ref<"start" | "end">("start");
 const ranges = [
 		{ label: "今日", value: "today" },
 		{ label: "本周", value: "week" },
 		{ label: "本月", value: "month" },
 		{ label: "自定义", value: "custom" },
-	],
-	dateMode = ["year", "month", "date"];
+	];
 let dirty = true,
 	generation = 0;
 function name(row: any) {
@@ -165,7 +179,7 @@ async function fetch(append = false) {
 			consumeStartTime: start.value + " 00:00:00",
 			consumeEndTime: dayjs(end.value).add(1, "day").format("YYYY-MM-DD") + " 00:00:00",
 			memberKeyword: keyword.value || undefined,
-			consumeType: consumeType.value || undefined,
+			settlementMode: settlementMode.value || undefined,
 		});
 		if (seq !== generation) return;
 		const list = data.list || [];
@@ -182,7 +196,7 @@ async function fetch(append = false) {
 		if (seq === generation) loading.value = false;
 	}
 }
-function reload() {
+async function reload() {
 	loadSummary();
 	page.value = 1;
 	finished.value = false;
@@ -200,7 +214,7 @@ async function loadSummary() {
 			consumeStartTime: start.value + " 00:00:00",
 			consumeEndTime: dayjs(end.value).add(1, "day").format("YYYY-MM-DD") + " 00:00:00",
 			memberKeyword: keyword.value || undefined,
-			consumeType: consumeType.value || undefined,
+			settlementMode: settlementMode.value || undefined,
 		});
 		if (seq === totalsGeneration) totals.value = result;
 	} catch {
@@ -236,8 +250,20 @@ function setRange(value: string) {
 function openDate() {
 	draftStart.value = start.value;
 	draftEnd.value = end.value;
+	dateField.value = "start";
 	dateError.value = "";
 	dateVisible.value = true;
+}
+function selectDate(value: string) {
+	dateError.value = "";
+	if (dateField.value === "start") {
+		draftStart.value = value;
+		draftEnd.value = "";
+		dateField.value = "end";
+	} else {
+		if (value < draftStart.value) return;
+		draftEnd.value = value;
+	}
 }
 function applyDate() {
 	dateError.value = "";
@@ -267,9 +293,6 @@ function detail(row: any) {
 		params: { record: row },
 	});
 }
-function add() {
-	router.push("/pages/index/consume-form");
-}
 function markDirty() {
 	dirty = true;
 }
@@ -292,6 +315,38 @@ onPullDownRefresh(async () => {
 });
 </script>
 <style scoped lang="scss">
+.records-date-fields {
+	display: flex;
+	align-items: center;
+	gap: 16rpx;
+	button {
+		flex: 1;
+		min-width: 0;
+		padding: 16rpx 20rpx;
+		border: 1px solid var(--qm-line);
+		border-radius: 24rpx;
+		text-align: left;
+		background: var(--qm-paper);
+		text { display: block; }
+		text:first-child { color: var(--qm-muted); font-size: 23rpx; }
+		text + text { margin-top: 6rpx; color: var(--qm-deep); font-size: 29rpx; font-weight: 600; }
+		&.is-active {
+			border-color: var(--qm-brand);
+			background: var(--qm-lilac);
+			text { color: var(--qm-brand); }
+		}
+		&:focus-visible { outline: 2px solid var(--qm-brand); outline-offset: 2px; }
+	}
+}
+.records-date-separator { color: var(--qm-muted); font-size: 24rpx; }
+.records-date-guide {
+	display: block;
+	min-height: 36rpx;
+	margin: 20rpx 0 10rpx;
+	font-size: 23rpx;
+	color: var(--qm-muted);
+}
+.records-date-hint { display: block; margin: 18rpx 0 8rpx; }
 .records-search-icon {
 	width: 34rpx;
 	height: 34rpx;
@@ -330,23 +385,24 @@ onPullDownRefresh(async () => {
 }
 .records-summary {
 	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 20rpx;
-	margin: 26rpx 0 34rpx;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16rpx;
+	margin: 22rpx 0 28rpx;
 	> view {
 		background: var(--qm-lilac);
-		border-radius: 30rpx;
-		padding: 24rpx 30rpx;
+		border-radius: var(--qm-radius);
+		padding: 20rpx 24rpx;
 		> text {
 			display: block;
 			font-size: 23rpx;
 			color: var(--qm-muted);
 		}
 		> text + text {
-			font-size: 44rpx;
-			font-weight: 700;
+			font-size: 42rpx;
+			font-weight: 650;
 			color: var(--qm-deep);
-			margin-top: 8rpx;
+			font-variant-numeric: tabular-nums;
+			overflow-wrap: anywhere;
 			text {
 				font-size: 23rpx;
 				font-weight: 400;
@@ -354,26 +410,30 @@ onPullDownRefresh(async () => {
 		}
 	}
 	> view + view {
-		background: var(--qm-cream);
+		background: #e5f3fb;
 	}
 }
 .records-total {
 	margin: 22rpx 0;
 	font-size: 30rpx;
-	font-weight: 500;
+	font-weight: 600;
 }
 .records-list {
 	display: flex;
 	flex-direction: column;
-	gap: 16rpx;
+	padding: 0 24rpx;
+	border-radius: var(--qm-radius);
+	background: var(--qm-surface);
 }
-.records-item {
+.records-list .records-item {
 	display: block;
 	width: 100%;
 	text-align: left;
-	padding: 24rpx 28rpx !important;
-	background: var(--qm-surface) !important;
-	border-radius: 30rpx !important;
+	padding: 20rpx 0;
+	border-bottom: 1px solid var(--qm-line);
+	&:last-child {
+		border-bottom: 0;
+	}
 }
 .records-item-heading {
 	display: flex;
@@ -381,7 +441,11 @@ onPullDownRefresh(async () => {
 	justify-content: space-between;
 	gap: 18rpx;
 	font-size: 29rpx;
-	font-weight: 500;
+	font-weight: 600;
+	> text:first-child {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
 	> text:last-child {
 		font-size: 24rpx;
 		color: var(--qm-muted);

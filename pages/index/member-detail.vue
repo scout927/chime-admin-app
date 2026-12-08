@@ -1,82 +1,82 @@
 <template>
-	<qm-page title="会员档案">
+	<qm-page title="会员档案" appearance="archive">
 		<view v-if="loading && !member"
 			><view class="qm-skeleton" /><view class="qm-skeleton" /></view
 		><view v-if="error" class="qm-error" role="alert"
 			>{{ error }}<button class="qm-inline" @tap="load">重新加载</button></view
 		>
-		<template v-if="member"
-			><view class="archive-identity">
+		<template v-if="member">
+			<view class="archive-identity">
 				<image
-					class="archive-watermark"
-					src="/static/business/chime-mark.png"
+					class="archive-emblem"
+					src="/static/member-detail/profile-emblem.svg"
 					mode="aspectFit"
+					aria-hidden="true"
 				/>
-				<view class="qm-identity"
-					><view class="archive-avatar">{{ name.slice(0, 1) }}</view
-					><view class="archive-name-copy"
-						><view class="archive-name-line"
-							><text class="archive-name">{{ name }}</text
-							><text class="archive-member-tag">{{
-								cards.length ? "持卡会员" : "未开卡"
-							}}</text></view
-						><text class="archive-phone">{{
-							member.phone || "未填写手机号"
-						}}</text></view
-					><button class="archive-edit" aria-label="编辑会员资料" @tap="editMember">
-						<image src="/static/business/v53/edit-light.svg" mode="aspectFit" />
+				<view class="archive-profile-heading">
+					<view class="archive-avatar">{{ name.slice(0, 1) }}</view>
+					<view class="archive-name-line">
+						<text class="archive-name">{{ name }}</text>
+						<text class="archive-member-tag">{{ cards.length ? "持卡人" : "未开卡" }}</text>
+						<text v-if="recentService && member.phone" class="archive-phone">{{ member.phone }}</text>
+					</view>
+				</view>
+				<view class="archive-highlight">
+					<view class="archive-highlight-icon" aria-hidden="true">
+						<image src="/static/member-detail/profile-service.svg" mode="aspectFit" />
+					</view>
+					<view class="archive-highlight-copy">
+						<text>{{ recentService ? "最近服务" : "手机号" }}</text>
+						<text>{{ recentService || member.phone || "未填写" }}</text>
+					</view>
+				</view>
+				<view class="archive-identity-meta">
+					<view>
+						<text>来源 {{ sources[member.source] || "未标记" }}</text>
+						<text>最近消费 {{ member.lastConsumeTime ? date(member.lastConsumeTime, true) : "暂无" }}</text>
+					</view>
+					<button class="archive-edit" aria-label="编辑会员资料" @tap="editMember">
 						<text>编辑资料</text>
-					</button></view
-				>
-				<view class="archive-identity-meta"
-					><text>来源 {{ sources[member.source] || "未标记" }}</text
-					><text
-						>最近消费
-						{{
-							member.lastConsumeTime ? date(member.lastConsumeTime, true) : "暂无"
-						}}</text
-					></view
-				>
+					</button>
+				</view>
 			</view>
-			<view v-if="member.remark" class="archive-preference"
-				><image src="/static/business/v53/message.svg" mode="aspectFit" /><text>{{
-					member.remark
-				}}</text></view
-			>
-			<view class="archive-tabs"
-				><button
+			<view class="archive-tabs" role="group" aria-label="会员档案分类">
+				<button
 					v-for="t in tabs"
 					:key="t.value"
 					:class="{ 'is-active': tab === t.value }"
+					:aria-pressed="tab === t.value"
 					@tap="switchTab(t.value)"
 				>
-					{{ t.label }}{{ t.value === "cards" ? " " + cards.length : "" }}
-				</button></view
-			>
-			<template v-if="tab === 'cards'"
-				><qm-card
+					{{ t.label }}<text v-if="t.value === 'cards'">{{ cards.length }}</text>
+				</button>
+			</view>
+			<template v-if="tab === 'cards'">
+				<text v-if="cards.length" class="archive-section-title">次卡明细</text>
+				<qm-card
 					v-for="card in cards"
 					:key="card.id"
 					:card="card"
+					appearance="archive"
 					show-actions
 					@manage="manage(card)"
 					@deduct="deductCard(card)"
 				/>
 				<view v-if="!cards.length && !loading && !error" class="qm-empty"
-					><text>还没有次卡</text><text>为会员开卡，开始记录每次服务</text
+					><text>还没有次卡</text><text>开通次卡后，可为美睫服务扣次。</text
 					><qm-button @click="action('openCard')">开通次卡</qm-button></view
 				></template
 			>
 			<template v-else
 				><view v-if="tab === 'records'" class="qm-chips"
 					><button
-						v-for="t in recordTypes"
-						:key="t"
+						v-for="option in settlementFilters"
+						:key="option.value"
 						class="qm-chip"
-						:class="{ 'is-active': filter === t }"
-						@tap="setFilter(t)"
+						:class="{ 'is-active': filter === option.value }"
+						@tap="setFilter(option.value)"
 					>
-						{{ t || "全部类型" }}
+						{{ option.label }}
 					</button></view
 				><view v-if="tab === 'flows'" class="qm-field"
 					><text class="qm-label">次卡</text
@@ -126,16 +126,8 @@
 					><template v-for="row in rows" :key="row.id"
 						><button v-if="tab === 'records'" class="qm-row" @tap="recordDetail(row)">
 							<view class="qm-row__copy"
-								><text
-									>{{ row.consumeType || "消费记录"
-									}}<text
-										v-if="row.consumeType === '会员次卡'"
-										class="archive-count"
-										>−{{ row.consumeTimes }} 次</text
-									></text
-								><text
-									>{{ row.cardName || "非次卡消费" }} ·
-									{{ date(row.consumeTime) }}</text
+								><text>{{ row.serviceItemName || "服务项目未记录" }}<text class="archive-count">{{ settlementValue(row) }}</text></text
+								><text>{{ settlementLabel(row) }} · {{ date(row.consumeTime) }}</text
 								><text v-if="row.remark">{{ row.remark }}</text></view
 							><image
 								class="qm-chevron"
@@ -189,7 +181,11 @@
 				>
 					{{ listLoading ? "正在加载…" : "加载更多" }}
 				</button> </template
-			><button
+			>
+			<view v-if="member.remark" class="archive-remark">
+				<text>备注</text><text>{{ member.remark }}</text>
+			</view>
+			<button
 				class="archive-more"
 				:aria-expanded="profileVisible"
 				@tap="profileVisible = !profileVisible"
@@ -197,7 +193,9 @@
 				{{ profileVisible ? "收起会员资料" : "查看会员资料" }}
 			</button>
 			<view v-if="profileVisible" class="qm-panel archive-contact"
-				><view class="qm-kv"
+				>
+				<view class="qm-kv"><text>手机号</text><text>{{ member.phone || "未填写" }}</text></view>
+				<view class="qm-kv"
 					><text>微信昵称</text><text>{{ member.nickName || "未填写" }}</text></view
 				><view class="qm-kv"
 					><text>微信号</text><text>{{ member.wechatNo || "未填写" }}</text></view
@@ -210,10 +208,10 @@
 			>
 		</template>
 		<template #footer
-			><view v-if="member" class="archive-footer"
+			><view v-if="member" class="qm-pair archive-footer"
 				><qm-button variant="secondary" @click="action('openCard')"
-					>＋ 为会员开卡</qm-button
-				></view
+					>为会员开卡</qm-button
+				><qm-button @click="action('consume')">登记消费</qm-button></view
 			><qm-button v-else variant="secondary" @click="router.switchTab('member')"
 				>返回会员列表</qm-button
 			></template
@@ -231,6 +229,7 @@ import CardService from "../../service/member/card-account";
 import FlowService from "../../service/member/card-flow";
 import RecordService from "../../service/member/consume-record";
 import SmsService from "../../service/member/consume-notice-sms";
+import { settlementFilters, settlementLabel, settlementValue } from "./utils/consume-settlement";
 import QmMemberBusinessSheet from "./components/qm-member-business-sheet.vue";
 const businessSheet = ref<InstanceType<typeof QmMemberBusinessSheet>>();
 import QmPage from "./components/qm-page.vue";
@@ -266,6 +265,7 @@ const flowCardOptions = computed(() => [
 	{ label: "全部次卡", value: 0 },
 	...cards.value.map((card) => ({ label: card.cardName || "会员次卡", value: card.id })),
 ]);
+const recentService = ref("");
 const name = computed(() => member.value?.name || member.value?.nickName || "未命名会员");
 const sources = { 1: "抖音", 2: "美团", 3: "朋友介绍" },
 	tabs = [
@@ -274,7 +274,6 @@ const sources = { 1: "抖音", 2: "美团", 3: "朋友介绍" },
 		{ label: "次卡流水", value: "flows" },
 		{ label: "短信日志", value: "sms" },
 	],
-	recordTypes = ["", "会员次卡", "抖音新客福利", "美团团购", "纹绣", "眼线", "美睫"],
 	flowTypes = ["", "开卡", "扣次", "补次", "手工调整", "停用", "启用", "作废"],
 	smsStatuses = ["发送中", "已发送", "发送失败", "已跳过"];
 const smsFilters = [
@@ -307,15 +306,16 @@ async function load() {
 				sort: "desc",
 			}),
 		]);
+		const recentRecord = results[3].status === "fulfilled"
+			? (results[3].value as any)?.list?.[0]
+			: undefined;
+		recentService.value = recentRecord?.serviceItemName || "";
+		member.value.lastConsumeTime = recentRecord?.consumeTime;
 		if (results[0].status === "fulfilled") cards.value = (results[0].value || []) as any[];
 		else throw results[0].reason;
 		if (results[1].status === "fulfilled") summary.value = results[1].value;
 		else summary.value = null;
 		if (results[2].status === "fulfilled") smsSummary.value = results[2].value;
-		member.value.lastConsumeTime =
-			results[3].status === "fulfilled"
-				? (results[3].value as any)?.list?.[0]?.consumeTime
-				: undefined;
 		dirty = false;
 		if (tab.value !== "cards") await fetchRows();
 	} catch (e: any) {
@@ -343,7 +343,7 @@ async function fetchRows(append = false) {
 			page: page.value,
 			size: 15,
 			...(selected === "records"
-				? { order: "consumeTime", sort: "desc", consumeType: filter.value || undefined }
+				? { order: "consumeTime", sort: "desc", settlementMode: filter.value || undefined }
 				: selected === "flows"
 					? {
 							cardAccountId: flowCardId.value || undefined,
@@ -399,7 +399,6 @@ function action(value: string) {
 		path: "/pages/index/member-action",
 		query: {
 			memberId: id.value,
-			mode: value === "openCard" ? "openCard" : undefined,
 			type: value === "other" ? "other" : undefined,
 		},
 	});
@@ -454,153 +453,201 @@ onLoad(async (q) => {
 });
 </script>
 <style scoped lang="scss">
-.archive-identity .archive-edit {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	align-self: flex-start;
-	flex-shrink: 0;
-	gap: 8rpx;
-	min-height: 44px;
-	padding: 0 16rpx;
-	border-radius: 999rpx;
-	background: rgba(253, 249, 255, 0.1);
-	color: var(--qm-on-brand);
-	font-size: 22rpx;
-	white-space: nowrap;
-	image {
-		width: 26rpx;
-		height: 26rpx;
-		flex-shrink: 0;
-	}
-	&:focus-visible {
-		outline-color: var(--qm-on-brand);
-	}
-	&:active {
-		background: rgba(253, 249, 255, 0.18);
-	}
-}
 .archive-identity {
 	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
 	overflow: hidden;
-	border-radius: 46rpx;
-	background: linear-gradient(125deg, #39274f, #77539b);
-	padding: 34rpx;
-	color: var(--qm-on-brand);
-	min-height: 210rpx;
+	min-height: 330rpx;
 	box-sizing: border-box;
-	box-shadow: 0 10rpx 34rpx #39274f12;
+	border-radius: 28rpx;
+	padding: 28rpx 32rpx 20rpx;
+	background: linear-gradient(132deg, #3e2b5b, #352449 23%, #1c112b 51%, #180f22 78%, #4d3564);
+	color: #ffe7d0;
+	&::before {
+		content: "";
+		position: absolute;
+		top: 44rpx;
+		left: -12rpx;
+		width: 210rpx;
+		height: 366rpx;
+		border-radius: 20rpx;
+		background: linear-gradient(124deg, transparent, #c7a8ef4f, transparent);
+		transform: rotate(35deg);
+		pointer-events: none;
+	}
 }
-.archive-watermark {
+.archive-emblem {
 	position: absolute;
-	width: 390rpx;
-	height: 390rpx;
-	right: -110rpx;
-	top: -24rpx;
-	opacity: 0.13;
+	top: 25rpx;
+	right: 20rpx;
+	width: 244rpx;
+	height: 165rpx;
 	pointer-events: none;
 }
-.archive-identity .qm-identity {
+.archive-profile-heading {
 	position: relative;
-	gap: 25rpx;
+	display: flex;
+	align-items: center;
+	gap: 14rpx;
+	width: calc(100% - 218rpx);
+	min-width: 0;
 }
 .archive-avatar {
 	display: flex;
+	flex-shrink: 0;
 	align-items: center;
 	justify-content: center;
-	width: 108rpx;
-	height: 108rpx;
-	border: 1px solid #e8d4aa;
+	width: 72rpx;
+	height: 72rpx;
+	box-sizing: border-box;
+	border: 1px solid #d9b39c;
 	border-radius: 50%;
-	color: #e8d4aa;
-	font-size: 50rpx;
-	flex-shrink: 0;
-}
-.archive-name-copy {
-	flex: 1;
-	min-width: 0;
+	background: #e7dcf4;
+	color: #4d3564;
+	font-size: 31rpx;
+	font-weight: 650;
 }
 .archive-name-line {
 	display: flex;
 	align-items: center;
-	gap: 16rpx;
 	flex-wrap: wrap;
+	gap: 4rpx 10rpx;
+	min-width: 0;
 }
 .archive-name {
-	font-size: 48rpx;
-	font-weight: 700;
-	line-height: 1.4;
+	min-width: 0;
+	font-size: 32rpx;
+	font-weight: 650;
+	line-height: 1.3;
 	overflow-wrap: anywhere;
 }
 .archive-member-tag {
-	color: var(--qm-warning);
-	background: var(--qm-cream);
-	padding: 5rpx 14rpx;
-	font-size: 21rpx;
-	border-radius: 999rpx;
+	padding: 1rpx 8rpx;
+	border-radius: 6rpx;
+	background: linear-gradient(140deg, #e1bfa4, #bb947d);
+	color: #38271f;
+	font-size: 20rpx;
+	font-weight: 650;
+	white-space: nowrap;
 }
 .archive-phone {
-	display: block;
-	margin-top: 8rpx;
-	font-size: 27rpx;
+	width: 100%;
+	color: #efd7c3;
+	font-size: 22rpx;
+}
+.archive-highlight {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+	max-width: calc(100% - 218rpx);
+	box-sizing: border-box;
+	margin: 22rpx 0 16rpx;
+	padding: 12rpx 18rpx;
+	border-radius: 14rpx;
+	background: linear-gradient(120deg, #ffeacd, #efd1b2 56%, #b58c72);
+	color: #38271f;
+}
+.archive-highlight-icon {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 56rpx;
+	height: 56rpx;
+	border-radius: 50%;
+	background: #fff4e4;
+	image {
+		width: 44rpx;
+		height: 44rpx;
+	}
+}
+.archive-highlight-copy {
+	min-width: 0;
+	line-height: 1.3;
+	text {
+		display: block;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	text:first-child {
+		color: #674e3a;
+		font-size: 19rpx;
+	}
+	text:last-child {
+		font-size: 23rpx;
+		font-weight: 650;
+	}
 }
 .archive-identity-meta {
 	position: relative;
 	display: flex;
+	align-items: center;
 	justify-content: space-between;
-	flex-wrap: wrap;
-	gap: 16rpx;
-	margin-top: 28rpx;
+	gap: 12rpx;
+	width: 100%;
+	margin-top: auto;
+	color: #efd7c3;
 	font-size: 22rpx;
-	> text:first-child {
-		color: #e8d4aa;
+	> view {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 16rpx;
 	}
-}
-.archive-preference {
-	display: flex;
-	align-items: flex-start;
-	gap: 14rpx;
-	padding: 20rpx 24rpx;
-	background: var(--qm-cream);
-	border-radius: 23rpx;
-	font-size: 24rpx;
-	color: var(--qm-muted);
-	margin-top: 26rpx;
-	image {
-		width: 34rpx;
-		height: 34rpx;
+	.archive-edit {
+		display: flex;
+		align-items: center;
+		justify-content: center;
 		flex-shrink: 0;
-		margin-top: 3rpx;
+		min-height: 52rpx;
+		padding: 0 22rpx;
+		border: 1px solid #a77c6b;
+		border-radius: 999rpx;
+		background: #c39d8026;
+		color: #ffe7d0;
+		font-size: 24rpx;
+		line-height: 1.25;
+		white-space: nowrap;
 	}
 }
 .archive-tabs {
 	display: flex;
-	border-bottom: 1px solid var(--qm-line);
-	margin: 24rpx 0;
+	justify-content: space-between;
+	column-gap: 8rpx;
+	margin: 24rpx 0 12rpx;
 	button {
 		position: relative;
-		flex: 1;
-		min-width: 0;
-		min-height: 92rpx;
-		padding: 12rpx 4rpx;
-		font-size: 25rpx;
-		color: var(--qm-muted);
+		min-height: 80rpx;
+		padding: 0 2rpx;
+		font-size: 30rpx;
+		color: var(--qm-ink);
 		white-space: nowrap;
 	}
 	.is-active {
-		color: var(--qm-brand);
-		font-weight: 500;
+		color: #6c2abe;
+		font-weight: 650;
 		&::before {
 			content: "";
 			position: absolute;
-			height: 4rpx;
+			left: 50%;
+			bottom: 8rpx;
+			width: 24rpx;
+			height: 6rpx;
 			border-radius: 4rpx;
-			left: 28%;
-			right: 28%;
-			bottom: 0;
-			background: var(--qm-brand);
+			background: #6c2abe;
+			transform: translateX(-50%);
 		}
 	}
+}
+.archive-section-title {
+	display: block;
+	margin-bottom: 18rpx;
+	color: var(--qm-muted);
+	font-size: 28rpx;
+	font-weight: 550;
 }
 .archive-list {
 	padding: 0 26rpx;
@@ -612,7 +659,8 @@ onLoad(async (q) => {
 	white-space: nowrap;
 }
 .archive-footer :deep(.qm-button) {
-	border: 1px solid var(--qm-brand) !important;
+	min-height: 82rpx;
+	border-radius: 24rpx !important;
 }
 .archive-more {
 	width: 100%;
@@ -624,5 +672,22 @@ onLoad(async (q) => {
 .archive-contact {
 	padding: 8rpx 28rpx;
 	margin-top: 10rpx;
+}
+.archive-remark {
+	display: flex;
+	gap: 14rpx;
+	border-radius: 20rpx;
+	padding: 16rpx 20rpx;
+	background: var(--qm-surface);
+	color: var(--qm-muted);
+	font-size: 24rpx;
+	> text:first-child {
+		flex-shrink: 0;
+		font-weight: 550;
+	}
+	> text:last-child {
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
 }
 </style>

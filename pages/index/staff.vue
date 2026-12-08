@@ -30,7 +30,7 @@
 		<view v-if="error" class="qm-error" role="alert"
 			>{{ error }}<button class="qm-inline" @tap="reload">重新加载</button></view
 		>
-		<view v-if="rows.length" class="staff-list"
+		<view v-if="rows.length" class="qm-menu staff-list"
 			><button v-for="row in rows" :key="row.id" class="qm-row" @tap="edit(row)">
 				<view class="qm-avatar">{{ (row.name || row.username).slice(0, 1) }}</view
 				><view class="qm-row__copy"
@@ -149,32 +149,26 @@ onPullDownRefresh(async () => {
 });
 </script>
 <style scoped>
-.staff-add {
-	color: #6741b1;
-	min-height: 80rpx;
-	min-width: 80rpx;
-}
 .staff-summary {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	margin: 38rpx 0 20rpx;
-	font-size: 29rpx;
+	margin: 24rpx 0 16rpx;
+	font-size: 30rpx;
+	font-weight: 600;
 }
 .staff-summary text + text {
 	font-size: 24rpx;
-	color: #615e6a;
-}
-.staff-list {
-	display: flex;
-	flex-direction: column;
-	gap: 16rpx;
+	color: var(--qm-muted);
+	font-weight: 400;
 }
 .staff-list .qm-row {
-	padding: 26rpx;
-	background: var(--qm-surface);
-	border: 0;
-	border-radius: 30rpx;
+	gap: 14rpx;
+}
+.staff-list .qm-avatar {
+	width: 68rpx;
+	height: 68rpx;
+	font-size: 28rpx;
 }
 .staff-search-icon {
 	width: 34rpx;

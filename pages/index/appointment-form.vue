@@ -1,5 +1,5 @@
 <template>
-	<qm-page :title="id ? '编辑预约' : created ? '预约已保存' : '新增预约'" :busy="saving || addingCalendar" :footer-stacked="created && calendarAvailable && !calendarAdded">
+	<qm-page tone="sky" :title="id ? '编辑预约' : created ? '预约已保存' : '新增预约'" :busy="saving || addingCalendar" :footer-stacked="created && calendarAvailable && !calendarAdded">
 		<view v-if="created" class="qm-panel appointment-created">
 			<text class="appointment-created__symbol" aria-hidden="true">✓</text>
 			<text class="appointment-created__title">预约已保存</text>
@@ -49,14 +49,14 @@
 					/>
 				</view>
 				<view class="qm-field"
-					><text class="qm-label">项目 <text class="qm-required">*</text></text
+					><text class="qm-label">服务项目 <text class="qm-required">*</text></text
 					><button
 						class="appointment-select"
 						:disabled="saving"
 						@tap="projectVisible = true"
 					>
 						<text :class="{ placeholder: !project }">{{
-							project?.name || "请选择预约项目"
+							project?.name || "请选择服务项目"
 						}}</text
 						><image src="/static/business/v53/select-chevron.svg" /></button
 				></view>
@@ -128,7 +128,7 @@
 				<qm-button :loading="saving" :disabled="loading || !!loadError" @click="save">{{ id ? "保存修改" : "保存预约" }}</qm-button>
 			</template>
 		</template>
-		<qm-sheet v-model="projectVisible" title="选择项目" :busy="saving">
+		<qm-sheet v-model="projectVisible" title="选择服务项目" :busy="saving">
 			<button
 				v-for="p in projects"
 				:key="p.id"
@@ -136,9 +136,9 @@
 				:class="{ selected: form.projectId === p.id }"
 				@tap="selectProject(p)"
 			>
-				<view class="appointment-project__dot" :class="'is-' + p.color" /><view
+				<view class="appointment-project__dot" :style="itemColorStyle(p.color)" /><view
 					><text>{{ p.name }}</text
-					><text>默认 {{ p.durationMinutes / 60 }} 小时</text></view
+					><text>{{ p.fromAppointment ? "原预约" : "默认" }} {{ p.durationMinutes }} 分钟</text></view
 				><image v-if="form.projectId === p.id" src="/static/business/v53/check.svg" />
 			</button>
 		</qm-sheet>
@@ -189,6 +189,7 @@ import {
 	selectAppointmentMember,
 	clearAppointmentMember,
 	appointmentFormError,
+	appointmentProjectOptions,
 	appointmentPayload,
 	appointmentPhoneCalendarEvent,
 	addMinutes,
@@ -199,6 +200,7 @@ import {
 	timeLabel,
 	phoneCalendarFailure,
 } from "./utils/appointment";
+import { itemColorStyle } from "./utils/consume-item";
 import QmPage from "./components/qm-page.vue";
 import QmButton from "./components/qm-button.vue";
 import QmSheet from "./components/qm-sheet.vue";
@@ -304,15 +306,15 @@ async function load() {
 				? (service.info({ id: id.value }) as Promise<Appointment>)
 				: Promise.resolve(null),
 		]);
-		projects.value = list;
-		if (!list.length) throw new Error("暂无可预约项目，请联系门店管理员");
+		projects.value = appointmentProjectOptions(list, row);
+		if (!projects.value.length) throw new Error("暂无可预约服务项目，请先维护服务项目");
 		if (row) {
 			if (row.status !== 1) throw new Error("该预约已取消，无法编辑");
 			Object.assign(form, {
 				customerName: row.customerName,
 				memberId: row.memberId || null,
 				memberPhone: row.memberPhone || "",
-				projectId: row.projectId,
+				projectId: Number(row.projectId),
 				date: row.startTime.slice(0, 10),
 				start: row.startTime.slice(11, 16),
 				endDate: row.endTime.slice(0, 10),
@@ -359,7 +361,7 @@ function addCalendar() {
 	try {
 		// wx.addPhoneCalendar must be called directly from this button's tap handler.
 		wx.addPhoneCalendar!({
-			...appointmentPhoneCalendarEvent(form, project.value?.name || "预约项目"),
+			...appointmentPhoneCalendarEvent(form, project.value?.name || "服务项目"),
 			success: () => {
 				calendarAdded.value = true;
 				addingCalendar.value = false;
@@ -486,8 +488,8 @@ onLoad((q) => {
 }
 .appointment-panel {
 	padding: 30rpx;
-	border-radius: 34rpx;
-	margin-bottom: 30rpx;
+	border-radius: var(--qm-radius);
+	margin-bottom: 24rpx;
 	.qm-field:last-child {
 		margin-bottom: 0;
 	}
@@ -501,9 +503,9 @@ onLoad((q) => {
 	justify-content: space-between;
 	gap: 12rpx;
 	padding: 18rpx 24rpx;
-	background: var(--qm-paper);
+	background: var(--qm-field-bg);
 	border: 1px solid var(--qm-line);
-	border-radius: 24rpx;
+	border-radius: var(--qm-control-radius);
 	color: var(--qm-muted);
 	text-align: left;
 	font-size: 27rpx;
@@ -513,7 +515,7 @@ onLoad((q) => {
 		flex-shrink: 0;
 	}
 	.placeholder {
-		color: #a49da9;
+		color: var(--qm-muted);
 	}
 }
 .appointment-time-pair {
@@ -588,16 +590,10 @@ onLoad((q) => {
 .appointment-project__dot {
 	width: 22rpx;
 	height: 22rpx;
+	flex-shrink: 0;
 	border-radius: 50%;
-	&.is-purple {
-		background: var(--qm-brand);
-	}
-	&.is-gold {
-		background: var(--qm-warning);
-	}
-	&.is-green {
-		background: var(--qm-success);
-	}
+	background: var(--item-accent);
+	box-shadow: inset 0 0 0 1rpx var(--item-border);
 }
 .appointment-time-date {
 	font-size: 24rpx;
@@ -615,7 +611,7 @@ onLoad((q) => {
 }
 :deep(.appointment-wheel-indicator) {
 	height: 84rpx;
-	background: rgba(103, 65, 177, 0.08);
+	background: var(--qm-lilac);
 	border-radius: 20rpx;
 }
 .appointment-time-help {

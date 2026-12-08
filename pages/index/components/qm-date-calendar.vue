@@ -25,17 +25,20 @@
 				:class="{
 					'is-outside': date.slice(0, 7) !== visible.slice(0, 7),
 					'is-today': date === today,
-					'is-selected': date === modelValue,
+					'is-selected': selected(date),
+					'is-in-range': !!range?.end && date >= range.start && date <= range.end,
+					'is-range-start': date === range?.start,
+					'is-range-end': date === range?.end,
 				}"
 				:disabled="!!minDate && date < minDate"
-				:aria-label="dateLabel(date, true) + (date === today ? '，今天' : '')"
-				:aria-pressed="date === modelValue"
+				:aria-label="dateLabel(date, true) + (date === today ? '，今天' : '') + (date === range?.start ? '，开始日期' : '') + (date === range?.end ? '，结束日期' : '')"
+				:aria-pressed="selected(date)"
 				@tap="select(date)"
 			>
 				<text>{{ Number(date.slice(8)) }}</text>
 			</button>
 		</view>
-		<view class="qm-date-calendar__summary">
+		<view v-if="!range" class="qm-date-calendar__summary">
 			<text>{{ dateLabel(modelValue, true) }}</text>
 			<button :disabled="!!minDate && today < minDate" @tap="select(today)">今天</button>
 		</view>
@@ -45,7 +48,11 @@
 import { computed, ref, watch } from "vue";
 import { dateLabel, monthDates, shiftMonth, todayKey, weekdays } from "../utils/appointment";
 
-const props = defineProps<{ modelValue: string; minDate?: string }>();
+const props = defineProps<{
+	modelValue: string;
+	minDate?: string;
+	range?: { start: string; end: string };
+}>();
 const emit = defineEmits<{ (event: "update:modelValue", value: string): void }>();
 const visible = ref(props.modelValue);
 const today = todayKey();
@@ -58,6 +65,11 @@ const previousDisabled = computed(
 	() => !!props.minDate && visible.value.slice(0, 7) <= props.minDate.slice(0, 7),
 );
 watch(() => props.modelValue, (value) => { visible.value = value; });
+function selected(date: string) {
+	return props.range
+		? date === props.range.start || date === props.range.end
+		: date === props.modelValue;
+}
 function moveMonth(offset: number) {
 	if (offset < 0 && previousDisabled.value) return;
 	visible.value = shiftMonth(visible.value.slice(0, 7) + "-01", offset);
@@ -128,6 +140,10 @@ function select(date: string) {
 		border-radius: 50%;
 	}
 	&.is-outside { color: var(--qm-muted); }
+	&.is-in-range { background: var(--qm-lilac); }
+	&.is-range-start { border-radius: 44rpx 0 0 44rpx; }
+	&.is-range-end { border-radius: 0 44rpx 44rpx 0; }
+	&.is-range-start.is-range-end { border-radius: 44rpx; }
 	&.is-today text { border: 1px solid var(--qm-brand); }
 	&.is-selected text {
 		background: var(--qm-brand);

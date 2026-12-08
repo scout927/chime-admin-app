@@ -79,7 +79,7 @@
 				<text class="qm-label">状态</text>
 				<qm-tabs
 					v-model="form.status"
-					class="catalog-status"
+					appearance="field"
 					:options="states"
 					label="卡项状态"
 					role="radiogroup"
@@ -237,10 +237,6 @@ defineExpose({ open });
 		color: white;
 		font-size: 25rpx;
 	}
-}
-.catalog-status {
-	margin: 0 0 14rpx;
-	border: 1px solid var(--qm-line);
 }
 .catalog-field-error {
 	display: block;

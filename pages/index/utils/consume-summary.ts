@@ -1,3 +1,5 @@
+import { isCardRecord } from "./consume-settlement";
+
 // The current API has no sum for an arbitrary date/type filter. Aggregate the
 // actual matching records rather than mistaking the visible page for the total.
 export async function collectConsumeSummary(
@@ -13,7 +15,7 @@ export async function collectConsumeSummary(
 		count += result.list.length;
 		for (const row of result.list) {
 			if (
-				row.cardAccountId &&
+				isCardRecord(row) &&
 				Number.isSafeInteger(Number(row.consumeTimes)) &&
 				Number(row.consumeTimes) > 0
 			)

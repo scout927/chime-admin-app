@@ -55,30 +55,28 @@ function activate() {
 	align-items: center;
 	justify-content: center;
 	width: 100%;
-	min-height: 96rpx;
-	padding: 18rpx 22rpx !important;
-	border: 1px solid #6741b1 !important;
-	border-radius: 27rpx !important;
-	background: #6741b1 !important;
-	color: #fffefd !important;
-	font-size: 29rpx !important;
-	font-weight: 500;
+	min-height: var(--qm-control-height, 88rpx);
+	padding: 14rpx 22rpx !important;
+	border: 1px solid transparent !important;
+	border-radius: var(--qm-control-radius, 24rpx) !important;
+	background: var(--qm-brand, #7145b9) !important;
+	color: var(--qm-on-brand, #fdf9ff) !important;
+	font-size: var(--qm-button-font-size, 28rpx) !important;
+	font-weight: var(--qm-button-font-weight, 600);
 	line-height: 1.5 !important;
 	box-sizing: border-box;
 }
 .qm-button--secondary {
-	background: #eee7f6 !important;
-	color: #6741b1 !important;
-	border-color: #eee7f6 !important;
+	background: var(--qm-lilac, #efe6fc) !important;
+	color: var(--qm-brand, #7145b9) !important;
 }
 .qm-button--danger {
-	background: #9e4653 !important;
-	border-color: #9e4653 !important;
+	background: var(--qm-danger, #9e4653) !important;
 }
 .qm-button[disabled] {
-	background: #ece7ef !important;
-	border-color: #e5dfe9 !important;
-	color: #9c91a5 !important;
+	background: #eae7ef !important;
+	color: #686474 !important;
+	opacity: 1;
 }
 .qm-button::after {
 	border: 0;

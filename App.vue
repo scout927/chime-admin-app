@@ -42,6 +42,8 @@ onHide(() => {
 <style lang="scss">
 @import "/$/cool-ui/index.scss";
 @import "/@/static/css/index.scss";
+/* #ifndef MP-WEIXIN */
 @import "/@/static/css/design-font.scss";
+/* #endif */
 @import "/@/static/css/business.scss";
 </style>

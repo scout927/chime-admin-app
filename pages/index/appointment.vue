@@ -1,5 +1,5 @@
 <template>
-	<qm-page title="预约日程">
+	<qm-page title="预约日程" tone="sky">
 		<view class="calendar-toolbar">
 			<picker mode="date" :value="visible" @change="selectDate($event.detail.value)">
 				<view class="calendar-month" role="button" aria-label="选择日期">{{
@@ -34,13 +34,12 @@
 					{{ option.label }}
 				</button>
 			</view>
-			<view class="calendar-legend"
-				><view v-for="p in projects" :key="p.id" class="calendar-legend__item"
-					><view class="calendar-dot" :class="'is-' + p.color" /><text>{{
-						p.name
-					}}</text></view
-				></view
-			>
+			<view class="calendar-legend">
+				<view v-for="p in projects" :key="p.id" class="calendar-legend__item">
+					<view class="calendar-dot" :style="itemColorStyle(p.color)" />
+					<text>{{ p.name }}</text>
+				</view>
+			</view>
 		</view>
 		<view class="calendar-dates" @touchstart="touchStart" @touchend="touchEnd">
 			<view class="calendar-weekdays"
@@ -92,7 +91,7 @@
 							v-for="row in dateRows[date].slice(0, 2)"
 							:key="row.id"
 							class="calendar-month-tag"
-							:class="'is-' + row.projectColor"
+							:style="appointmentColorStyle(row)"
 							:aria-label="
 								row.customerName +
 								'，' +
@@ -192,16 +191,11 @@
 								v-for="item in layout.items"
 								:key="item.row.id"
 								class="calendar-event"
-								:class="[
-									'is-' + item.row.projectColor,
-									{
-										compact: item.end - item.start < 90,
-										short:
-											item.end - item.start >= 45 &&
-											item.end - item.start < 60,
-										'ultra-compact': item.end - item.start < 45,
-									},
-								]"
+								:class="{
+									compact: item.end - item.start < 90,
+									short: item.end - item.start >= 45 && item.end - item.start < 60,
+									'ultra-compact': item.end - item.start < 45,
+								}"
 								:style="eventStyle(item)"
 								:aria-label="
 									item.row.customerName +
@@ -242,6 +236,7 @@
 				v-for="row in daily"
 				:key="row.id"
 				class="calendar-list__row"
+			:style="appointmentColorStyle(row)"
 				@tap="detail(row)"
 			>
 				<view class="calendar-list__time"
@@ -249,8 +244,8 @@
 					><text>{{ timeLabel(row.endTime, selected) }}</text></view
 				><view class="calendar-list__copy"
 					><text>{{ row.customerName }}</text
-					><text :class="'project-' + row.projectColor">{{ row.projectName }}</text></view
-				><view class="calendar-list__badge" :class="'is-' + row.projectColor"
+					><text>{{ row.projectName }}</text></view
+				><view class="calendar-list__badge"
 					><view
 				/></view></button
 		></view>
@@ -277,6 +272,7 @@ import {
 	timeLabel,
 	timelineLayout,
 } from "./utils/appointment";
+import { itemColorStyle } from "./utils/consume-item";
 import { useMiniNavigation } from "./utils/use-mini-navigation";
 import QmPage from "./components/qm-page.vue";
 import QmButton from "./components/qm-button.vue";
@@ -295,6 +291,9 @@ const rows = ref<Appointment[]>([]),
 	projects = ref<AppointmentProject[]>([]),
 	loading = ref(true),
 	error = ref("");
+const projectColors = computed(() =>
+	new Map(projects.value.map((project) => [String(project.id), project.color])),
+);
 const scrollTarget = ref(""),
 	clock = ref(Date.now());
 let loadedRange = "",
@@ -358,8 +357,12 @@ const nowMinute = computed(() => {
 function minuteText(minute: number) {
 	return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 }
+function appointmentColorStyle(row: Appointment) {
+	return itemColorStyle(projectColors.value.get(String(row.projectId)) || row.projectColor);
+}
 function eventStyle(item: ReturnType<typeof timelineLayout>["items"][number]) {
 	return {
+		...appointmentColorStyle(item.row),
 		top: (item.start / 60 - layout.value.startHour) * 112 + "rpx",
 		height: Math.max(36, ((item.end - item.start) / 60) * 112 - 12) + "rpx",
 		left: `calc(${(item.column / item.columns) * 100}% + 8rpx)`,
@@ -502,12 +505,11 @@ onUnmounted(() => {
 	align-items: center;
 	justify-content: space-between;
 	gap: 12rpx;
-	margin-top: -12rpx;
 }
 .calendar-month {
-	font-size: 48rpx;
-	font-weight: 700;
-	color: var(--qm-deep);
+	font-size: 40rpx;
+	font-weight: 650;
+	color: var(--qm-ink);
 	white-space: nowrap;
 }
 .calendar-arrows {
@@ -534,7 +536,7 @@ onUnmounted(() => {
 	width: 88rpx;
 	height: 88rpx;
 	flex-shrink: 0;
-	border-radius: 50%;
+	border-radius: var(--qm-control-radius);
 	background: var(--qm-brand);
 	display: flex;
 	align-items: center;
@@ -561,6 +563,7 @@ onUnmounted(() => {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
+	flex-wrap: wrap;
 	gap: 20rpx;
 	margin: 14rpx 0 24rpx;
 }
@@ -568,18 +571,18 @@ onUnmounted(() => {
 	display: flex;
 	flex-shrink: 0;
 	padding: 6rpx;
-	border-radius: 20rpx;
-	background: var(--qm-cream);
+	border-radius: var(--qm-control-radius);
+	background: var(--qm-surface);
 	button {
 		width: 108rpx;
-		height: 54rpx;
-		line-height: 54rpx;
+		height: 64rpx;
+		line-height: 64rpx;
 		font-size: 25rpx;
 		color: var(--qm-muted);
-		border-radius: 16rpx;
+		border-radius: 999rpx;
 	}
 	.active {
-		background: var(--qm-surface);
+		background: var(--qm-lilac);
 		color: var(--qm-brand);
 		font-weight: 600;
 	}
@@ -598,18 +601,11 @@ onUnmounted(() => {
 	color: var(--qm-muted);
 }
 .calendar-dot {
-	width: 9rpx;
-	height: 9rpx;
+	width: 12rpx;
+	height: 12rpx;
+	flex-shrink: 0;
 	border-radius: 50%;
-	&.is-purple {
-		background: var(--qm-brand);
-	}
-	&.is-gold {
-		background: var(--qm-warning);
-	}
-	&.is-green {
-		background: var(--qm-success);
-	}
+	box-shadow: inset 0 0 0 1rpx var(--item-border);
 }
 .calendar-weekdays {
 	display: grid;
@@ -620,6 +616,11 @@ onUnmounted(() => {
 		line-height: 36rpx;
 		color: var(--qm-muted);
 	}
+}
+.calendar-dates {
+	padding: 16rpx 10rpx 10rpx;
+	border-radius: var(--qm-radius);
+	background: var(--qm-surface);
 }
 .calendar-grid {
 	display: grid;
@@ -752,8 +753,8 @@ onUnmounted(() => {
 	}
 }
 .calendar-scroll {
-	width: calc(100% + 76rpx);
-	margin-left: -38rpx;
+	width: calc(100% + var(--qm-gutter) * 2);
+	margin-left: calc(-1 * var(--qm-gutter));
 }
 .calendar-timeline-inset {
 	padding: 24rpx 0 30rpx;
@@ -773,7 +774,7 @@ onUnmounted(() => {
 	width: 100%;
 	display: flex;
 	align-items: center;
-	padding-right: 38rpx;
+	padding-right: var(--qm-gutter);
 	box-sizing: border-box;
 	> text {
 		position: absolute;
@@ -795,14 +796,14 @@ onUnmounted(() => {
 .calendar-half {
 	position: absolute;
 	left: 112rpx;
-	right: 38rpx;
+	right: var(--qm-gutter);
 	border-top: 1px solid var(--qm-line);
 	opacity: 0.3;
 }
 .calendar-blank-slots {
 	position: absolute;
 	left: 112rpx;
-	right: 38rpx;
+	right: var(--qm-gutter);
 	top: 0;
 	height: 100%;
 	button {
@@ -814,7 +815,7 @@ onUnmounted(() => {
 .calendar-events {
 	position: absolute;
 	left: 112rpx;
-	right: 38rpx;
+	right: var(--qm-gutter);
 	top: 0;
 	height: 100%;
 	pointer-events: none;
@@ -826,6 +827,7 @@ onUnmounted(() => {
 	text-align: left;
 	padding: 20rpx;
 	border-radius: 24rpx;
+	box-shadow: inset 0 0 0 1px var(--item-border);
 	overflow: hidden;
 	display: flex;
 	flex-direction: column;
@@ -860,9 +862,11 @@ onUnmounted(() => {
 		min-width: 0;
 		width: auto;
 		max-width: 45%;
+		color: var(--qm-muted);
 	}
 	.calendar-event__time {
 		font-size: 21rpx;
+		color: var(--qm-muted);
 	}
 	&.compact {
 		padding: 14rpx 16rpx;
@@ -901,29 +905,22 @@ onUnmounted(() => {
 		}
 	}
 }
-.calendar-event.is-purple,
-.calendar-list__badge.is-purple,
-.calendar-month-tag.is-purple {
-	background: var(--qm-lilac);
-	color: var(--qm-deep);
+.calendar-dot,
+.calendar-event,
+.calendar-list__badge,
+.calendar-month-tag {
+	background: var(--item-accent);
 }
-.calendar-event.is-gold,
-.calendar-list__badge.is-gold,
-.calendar-month-tag.is-gold {
-	background: var(--qm-cream);
-	color: var(--qm-warning);
-}
-.calendar-event.is-green,
-.calendar-list__badge.is-green,
-.calendar-month-tag.is-green {
-	background: #e6efe8;
-	color: var(--qm-success);
+.calendar-event,
+.calendar-list__badge,
+.calendar-month-tag {
+	color: var(--qm-ink);
 }
 .calendar-now {
 	pointer-events: none;
 	position: absolute;
 	left: 0;
-	right: 38rpx;
+	right: var(--qm-gutter);
 	display: flex;
 	align-items: center;
 	transform: translateY(-50%);
@@ -1031,16 +1028,8 @@ onUnmounted(() => {
 	text + text {
 		margin-top: 6rpx;
 		font-size: 23rpx;
+		color: var(--qm-muted);
 	}
-}
-.project-purple {
-	color: var(--qm-brand);
-}
-.project-gold {
-	color: var(--qm-warning);
-}
-.project-green {
-	color: var(--qm-success);
 }
 .calendar-list__badge {
 	width: 58rpx;

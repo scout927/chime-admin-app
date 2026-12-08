@@ -10,6 +10,24 @@ export type MemberDashboardMonthlyCount = {
 	recordCount: number;
 };
 
+export type MemberReceipt = {
+	id: number;
+	source: "card" | "direct";
+	memberName?: string | null;
+	itemName: string;
+	receiptTime: string;
+	amount: number | string;
+};
+
+export type MemberDashboardReceipts = {
+	statisticsDate: string;
+	totalAmount: number | string;
+	cardAmount: number | string;
+	directAmount: number | string;
+	list: MemberReceipt[];
+	hasMore: boolean;
+};
+
 export type MemberDashboardSummary = {
 	statisticsDate?: string;
 	todayReceiptAmount?: number | string;
@@ -46,5 +64,13 @@ export default class MemberDashboardService extends BaseService {
 			url: "/summary",
 			method: "GET",
 		}) as Promise<MemberDashboardSummary>;
+	}
+
+	monthReceipts(page: number): Promise<MemberDashboardReceipts> {
+		return this.request({
+			url: "/monthReceipts",
+			method: "GET",
+			params: { page },
+		}) as Promise<MemberDashboardReceipts>;
 	}
 }

@@ -41,7 +41,7 @@ const vueMock = {
 	onUnmounted() {},
 };
 
-function indexSetup(vibrate) {
+function indexSetup(vibrate, appearance) {
 	let measured;
 	const query = {
 		in() { return this; },
@@ -49,7 +49,7 @@ function indexSetup(vibrate) {
 		boundingClientRect(callback) { measured = callback; return this; },
 		exec() {},
 	};
-	const props = vue.reactive({ modelValue: "", counts: { A: 1, L: 2, Z: 3 }, disabled: false });
+	const props = vue.reactive({ modelValue: "", counts: { A: 1, L: 2, Z: 3 }, disabled: false, appearance });
 	const events = [];
 	const vibrations = [];
 	const component = load("pages/index/components/qm-alphabet-index.vue", { vue: vueMock }, {
@@ -68,7 +68,7 @@ function indexSetup(vibrate) {
 }
 
 test("one touch follows sparse letters in both directions and clamps outside the index", () => {
-	const { state, events, vibrations, measure } = indexSetup();
+	const { state, events, vibrations, measure } = indexSetup(undefined, "directory");
 	state.startTouch({ touches: [{ clientY: 110 }] }, "A");
 	measure();
 	state.moveTouch({ touches: [{ clientY: 130 }] });
@@ -127,18 +127,20 @@ test("moves before geometry arrives use the latest finger position; cancellation
 	assert.equal(state.pressedLetter.value, "");
 });
 
-test("clicking a selected letter navigates again instead of clearing it; unavailable letters stay hidden", async () => {
-	const { state, props, events } = indexSetup();
+test("directory navigation repeats the selected letter and shows only populated groups", async () => {
+	const { state, props, events } = indexSetup(undefined, "directory");
 	props.modelValue = "L";
 	state.select("L");
 	state.select("L");
 	assert.deepEqual(events, ["L", "L"]);
-	props.counts = { C: 1, Z: 0 };
+	props.counts = { "#": 2, C: 1, Z: 0 };
 	await vue.nextTick();
-	assert.deepEqual([...state.visibleLetters.value], ["C"]);
+	assert.deepEqual([...state.visibleLetters.value], ["C", "#"]);
 	props.disabled = true;
 	state.startTouch({ touches: [{ clientY: 110 }] }, "C");
 	assert.deepEqual(events, ["L", "L"]);
+	props.counts = {};
+	assert.deepEqual([...state.visibleLetters.value], []);
 });
 
 function groupMeasurements() {
@@ -408,17 +410,18 @@ test("appointment selector search resets navigation, updates available letters a
 	assert.deepEqual(navigation, ["back"]);
 });
 
-test("deduction selection retains eligibility rules and the existing action route", async () => {
-	const { state, events, navigation } = await selectorSetup("deduct");
-	assert.equal(state.available.value.length, 1);
-	assert.equal(state.unavailable.value.length, 104);
-	state.select(state.unavailable.value[0]);
-	assert.equal(navigation.length, 0);
-	state.select(state.available.value[0]);
-	assert.equal(navigation[0].path, "/pages/index/member-action");
-	assert.equal(navigation[0].query.memberId, 1);
-	assert.equal(events.length, 0);
-});
+for (const purpose of ["consume", "deduct"]) {
+	test(`member consumption selector (${purpose}) includes members without cards`, async () => {
+		const { state, events, navigation } = await selectorSetup(purpose);
+		assert.equal(state.available.value.length, 105);
+		const member = state.available.value.find((row) => row.id === 100);
+		state.select(member);
+		assert.equal(navigation.length, 1);
+		assert.equal(navigation[0].path, "/pages/index/member-action");
+		assert.equal(navigation[0].query.memberId, 100);
+		assert.equal(events.length, 0);
+	});
+}
 
 test("appointment list scrolling follows groups and search discards old offsets", async () => {
 	const measurements = groupMeasurements();

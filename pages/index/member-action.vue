@@ -12,23 +12,28 @@
 					recordId ? "修改已保存" : isCard ? "扣次成功" : "消费已登记"
 				}}</text
 				><text class="qm-muted">{{
-					isCard
+					isCard && !recordId
 						? "已为" + memberName + "扣减 " + form.consumeTimes + " 次"
-						: "资料与业务记录已更新"
+						: "已保存到" + memberName + "的消费记录"
 				}}</text></view
 			>
 			<view class="qm-panel"
 				><view class="qm-kv"
 					><text>会员</text><text>{{ memberName }}</text></view
 				><view class="qm-kv"
-					><text>{{ isCard ? "次卡" : "消费类型" }}</text
-					><text>{{ isCard ? selectedCard?.cardName : form.consumeType }}</text></view
+					><text>结算方式</text><text>{{ isCard ? "扣次卡" : "按次付款" }}</text></view
+				><view class="qm-kv"
+					><text>服务项目</text><text>{{ projectName }}</text></view
+				><view v-if="!isCard" class="qm-kv"
+					><text>实收金额</text><text>{{ formatReceiptAmount(form.receiptAmount) }}</text></view
 				><view v-if="isCard" class="qm-kv"
-					><text>余次变化</text
+					><text>次卡</text><text>{{ cardName }}</text></view
+				><view v-if="isCard" class="qm-kv"
+					><text>{{ recordId ? "当前余次" : "余次变化" }}</text
 					><text class="action-result-balance">{{
 						resultRemain === null
 							? "请在会员档案核对"
-							: submittedBefore + " → " + resultRemain + " 次"
+							: recordId ? resultRemain + " 次" : submittedBefore + " → " + resultRemain + " 次"
 					}}</text></view
 				><view class="qm-kv"
 					><text>消费时间</text><text>{{ form.consumeTime }}</text></view
@@ -40,13 +45,8 @@
 			<view v-if="isCard && sendSms" class="qm-notice"
 				>扣次已完成。短信实际发送结果可在会员档案的短信日志查看。</view
 			>
-			<text class="qm-success-note">会员余次与业务记录已更新</text>
 		</template>
 		<template v-else>
-			<view v-if="isCard && !recordId" class="qm-steps"
-				><text>1 选择会员</text><text class="is-active">2 填写扣次</text
-				><text>3 核对</text></view
-			>
 			<view v-if="error" class="qm-error" role="alert">{{ error }}</view>
 			<qm-member-summary
 				:name="memberName"
@@ -55,15 +55,24 @@
 				@change="changeMember"
 			/>
 
-			<view v-if="isCard && !recordId && !availableCards.length" class="qm-empty"
-				><text>暂无可扣次的次卡</text><text>次卡需在有效期内、状态正常且有剩余次数。</text
-				><qm-button @click="toOpenCard">为会员开卡</qm-button
-				><button class="qm-inline" @tap="form.consumeType = '抖音新客福利'">
-					登记其他消费
-				</button></view
-			>
-			<template v-else>
-				<template v-if="isCard && !recordId">
+			<view class="qm-panel">
+				<view class="qm-field">
+					<text class="qm-label">服务项目<text v-if="!legacyProject" class="qm-required">*</text></text>
+					<cl-select :model-value="form.serviceItemId" :options="projectOptions"
+						:default-first-option="false" placeholder="请选择服务项目" @update:model-value="selectProject" />
+					<text v-if="legacyProject" class="qm-hint">此记录的服务项目可补填</text>
+				</view>
+				<view v-if="allowCard" class="qm-field">
+					<text class="qm-label">结算方式</text>
+					<qm-tabs v-model="form.settlement" :options="settlementOptions" role="radiogroup"
+						label="结算方式" @change="error = ''" />
+				</view>
+				<view v-if="isCard && !recordId && !availableCards.length" class="qm-empty">
+					<text>暂无可扣次的次卡</text>
+					<text>可为会员开卡，或选择按次付款。</text>
+					<qm-button @click="toOpenCard">为会员开卡</qm-button>
+				</view>
+				<template v-if="isCard && !recordId && availableCards.length">
 					<text class="action-section-title">选择本次消费的次卡</text>
 					<view class="action-card-list"
 						><button
@@ -96,96 +105,97 @@
 							/><view v-else class="action-radio action-radio--empty" /></button
 					></view>
 				</template>
-				<view class="qm-panel">
-					<view v-if="recordId || !isCard" class="qm-field"
-						><text class="qm-label">消费类型<text class="qm-required">*</text></text
-						><cl-select v-model="form.consumeType" :options="types"
-					/></view>
-					<view v-if="isCard && recordId" class="qm-field"
-						><text class="qm-label">消费次卡<text class="qm-required">*</text></text
-						><cl-select
-							v-model="form.cardAccountId"
-							:options="cardOptions"
-							placeholder="请选择次卡"
-					/></view>
-					<template v-if="isCard">
-						<view class="action-times-row"
-							><text>本次扣减</text
-							><view class="action-stepper"
-								><button
-									aria-label="减少扣次"
-									:disabled="!selectedCard || Number(form.consumeTimes) <= 1"
-									@tap="step(-1)"
-								>
-									<image
-										src="/static/business/v53/minus.svg"
-										mode="aspectFit"
-									/></button
-								><input
-									v-model="form.consumeTimes"
-									type="number"
-									:disabled="!selectedCard"
-									aria-label="本次扣减次数" /><button
-									aria-label="增加扣次"
-									:disabled="!selectedCard || Number(form.consumeTimes) >= limit"
-									@tap="step(1)"
-								>
-									<image
-										src="/static/business/v53/plus.svg"
-										mode="aspectFit"
-									/></button></view
-						></view>
-						<text class="action-after" :class="{ 'is-placeholder': !validPreview }">{{
-							validPreview
-								? "扣次后剩余 " + (limit - Number(form.consumeTimes)) + " 次"
-								: selectedCard
-									? "请填写可扣减的整数次数"
-									: "请先选择次卡"
-						}}</text>
-					</template>
-					<view class="qm-field"
-						><text class="qm-label">消费时间<text class="qm-required">*</text></text
-						><cl-select-date
-							v-model="form.consumeTime"
-							:mode="dateMode"
-							format="YYYY-MM-DD HH:mm"
-							placeholder="请选择消费时间"
-					/></view>
-					<view class="qm-field"
-						><text class="qm-label">消费备注</text
-						><cl-textarea
-							v-model="form.remark"
-							placeholder="选填"
-							:maxlength="500"
-							count
-							auto-height
-					/></view>
+				<view v-if="isCard && historicalCardProject" class="qm-field">
+					<text class="qm-label">原扣次记录</text>
+					<text>{{ cardName }} · {{ form.consumeTimes }} 次</text>
+					<text class="qm-hint">保留原次卡和次数。需要重新扣次时，请选择美睫项目。</text>
 				</view>
-				<view v-if="isCard && !recordId" class="action-sms"
-					><view class="qm-switch"
-						><text>发送扣次短信</text
-						><switch
-							:checked="sendSms"
-							:disabled="!smsReady"
-							color="#6741b1"
-							@change="sendSms = $event.detail.value" /></view
-					><text v-if="!smsReady" class="qm-hint">{{
-						smsError || "短信服务暂不可用，不影响本次扣次"
-					}}</text></view
-				>
-				<button
-					v-if="isCard && !recordId"
-					class="qm-inline"
-					@tap="form.consumeType = '抖音新客福利'"
-				>
-					登记其他消费
-				</button>
-			</template>
+				<view v-else-if="isCard && recordId" class="qm-field"
+					><text class="qm-label">消费次卡<text class="qm-required">*</text></text
+					><cl-select
+						v-model="form.cardAccountId"
+						:default-first-option="false"
+						:options="cardOptions"
+						placeholder="请选择次卡"
+				/></view>
+				<template v-if="isCard && !historicalCardProject && (recordId || availableCards.length)">
+					<view class="action-times-row"
+						><text>本次扣减</text
+						><view class="action-stepper"
+							><button
+								aria-label="减少扣次"
+								:disabled="!selectedCard || Number(form.consumeTimes) <= 1"
+								@tap="step(-1)"
+							>
+								<image
+									src="/static/business/v53/minus.svg"
+									mode="aspectFit"
+								/></button
+							><input
+								v-model="form.consumeTimes"
+								type="number"
+								:disabled="!selectedCard"
+								aria-label="本次扣减次数" /><button
+								aria-label="增加扣次"
+								:disabled="!selectedCard || Number(form.consumeTimes) >= limit"
+								@tap="step(1)"
+							>
+								<image
+									src="/static/business/v53/plus.svg"
+									mode="aspectFit"
+								/></button></view
+					></view>
+					<text class="action-after" :class="{ 'is-placeholder': !validPreview }">{{
+						validPreview
+							? "扣次后剩余 " + (limit - Number(form.consumeTimes)) + " 次"
+							: selectedCard
+								? "请填写可扣减的整数次数"
+								: "请先选择次卡"
+					}}</text>
+				</template>
+				<view v-if="wasCard && !isCard" class="qm-notice">
+					保存后将退回原扣次数，并按本次实收金额入账。
+				</view>
+				<view v-if="showPayment && !isCard" class="qm-field">
+					<text class="qm-label">实收金额（元）<text v-if="!legacyAmount" class="qm-required">*</text></text>
+					<cl-input v-model="form.receiptAmount" type="digit" placeholder="请输入实际收款金额" :maxlength="13" />
+					<text class="qm-hint">{{ legacyAmount ? "历史未记录金额可留空" : "未收款可填 0" }}</text>
+				</view>
+				<view class="qm-field"
+					><text class="qm-label">消费时间<text class="qm-required">*</text></text
+					><cl-select-date
+						v-model="form.consumeTime"
+						:mode="dateMode"
+						format="YYYY-MM-DD HH:mm"
+						placeholder="请选择消费时间"
+				/></view>
+				<view class="qm-field"
+					><text class="qm-label">消费备注</text
+					><cl-textarea
+						v-model="form.remark"
+						placeholder="选填"
+						:maxlength="500"
+						count
+						auto-height
+				/></view>
+			</view>
+			<view v-if="isCard && !recordId && availableCards.length" class="action-sms"
+				><view class="qm-switch"
+					><text>发送扣次短信</text
+					><switch
+						:checked="sendSms"
+						:disabled="!smsReady"
+						color="#6741b1"
+						@change="sendSms = $event.detail.value" /></view
+				><text v-if="!smsReady" class="qm-hint">{{
+					smsError || "短信服务暂不可用，不影响本次扣次"
+				}}</text></view
+			>
 		</template>
 		<template #footer>
 			<view v-if="success" class="action-result-actions"
-				><qm-button v-if="isCard && !recordId" @click="continueDeduction"
-					>继续扣次</qm-button
+				><qm-button v-if="isCard && !recordId" @click="changeMember"
+					>继续登记消费</qm-button
 				><qm-button v-else @click="archive">返回会员档案</qm-button
 				><qm-button variant="secondary" @click="router.switchTab('home')"
 					>返回首页</qm-button
@@ -197,12 +207,12 @@
 				:disabled="
 					loading ||
 					!!loadError ||
-					(isCard &&
+					(isCard && !historicalCardProject &&
 						(!selectedCard || !validPreview || (!recordId && !availableCards.length)))
 				"
 				@click="review"
 				>{{
-					isCard ? (selectedCard ? "下一步 · 核对扣次" : "请选择次卡") : "保存消费记录"
+					isCard && !historicalCardProject ? (selectedCard ? "下一步 · 核对扣次" : "请选择次卡") : "保存消费记录"
 				}}</qm-button
 			>
 		</template>
@@ -221,14 +231,18 @@
 				></view
 			>
 			<view class="qm-kv"
+				><text>服务项目</text><text>{{ projectName }}</text></view
+			><view class="qm-kv"
 				><text>消费时间</text><text>{{ form.consumeTime }}</text></view
 			><view v-if="!recordId" class="qm-kv"
 				><text>短信通知</text><text>{{ sendSms ? "发送" : "不发送" }}</text></view
 			><view v-if="form.remark" class="qm-kv"
 				><text>消费备注</text><text>{{ form.remark }}</text></view
 			>
-			<view v-if="recordId" class="qm-notice"
-				>保存时会先撤销原记录的扣次，再按新内容扣减。</view
+			<view v-if="wasCard" class="qm-notice"
+				>更改次卡或次数后，系统会退回原扣次数，再按本次填写的次数扣减。</view
+			><view v-else-if="recordId && original?.receiptAmount != null" class="qm-notice"
+				>改为扣次卡后，原实收金额将从项目实收中移除。</view
 			><view v-if="error" class="qm-error" role="alert">{{ error }}</view>
 			<template #footer
 				><qm-button :loading="saving" @click="save"
@@ -250,6 +264,14 @@ import MemberService from "../../service/member/info";
 import CardService from "../../service/member/card-account";
 import RecordService from "../../service/member/consume-record";
 import SmsService from "../../service/member/consume-notice-sms";
+import ItemService from "../../service/store/consume-item";
+import {
+	memberCardConsumeType,
+	otherConsumeType,
+	recordConsumeType,
+	serviceItemOptions,
+	type ConsumeItem,
+} from "./utils/consume-item";
 import {
 	canConsume,
 	positiveTimes,
@@ -259,6 +281,9 @@ import {
 } from "./utils/card-policy";
 import QmMemberBusinessSheet from "./components/qm-member-business-sheet.vue";
 const businessSheet = ref<InstanceType<typeof QmMemberBusinessSheet>>();
+import { isCardRecord } from "./utils/consume-settlement";
+import { formatReceiptAmount, receiptAmountError } from "./utils/receipt-amount";
+import QmTabs from "./components/qm-tabs.vue";
 import QmPage from "./components/qm-page.vue";
 import QmButton from "./components/qm-button.vue";
 import QmSheet from "./components/qm-sheet.vue";
@@ -266,7 +291,8 @@ import QmMemberSummary from "./components/qm-member-summary.vue";
 const { router } = useCool(),
 	members = new MemberService(),
 	cardsService = new CardService(),
-	records = new RecordService();
+	records = new RecordService(),
+	itemService = new ItemService();
 const sms = new SmsService();
 const smsReady = ref(false);
 const sendSms = ref(false);
@@ -281,31 +307,54 @@ const memberId = ref(0),
 	reviewVisible = ref(false),
 	member = ref<any>(null),
 	cards = ref<CardAccount[]>([]),
+	items = ref<ConsumeItem[]>([]),
 	original = ref<any>(null),
 	resultRemain = ref<number | null>(null),
 	submittedBefore = ref(0);
 const form = reactive({
-	consumeType: "会员次卡",
+	settlement: "card",
+	receiptAmount: "",
+	serviceItemId: undefined as number | undefined,
 	cardAccountId: undefined as number | undefined,
 	consumeTimes: "1",
 	consumeTime: dayjs().format("YYYY-MM-DD HH:mm"),
 	remark: "",
 });
 const dateMode = ["year", "month", "date", "hour", "minute"];
-const types = ["会员次卡", "抖音新客福利", "美团团购", "纹绣", "眼线", "美睫"].map((value) => ({
-	label: value,
-	value,
-}));
-const memberName = computed(() => member.value?.name || member.value?.nickName || "未命名会员");
-const title = computed(() =>
-	recordId.value ? "编辑消费记录" : isCard.value ? "会员扣次" : "登记其他消费",
+const settlementOptions = [
+	{ label: "扣次卡", value: "card" },
+	{ label: "按次付款", value: "direct" },
+];
+const projectOptions = computed(() => serviceItemOptions(items.value, original.value));
+const legacyProject = computed(() => !!original.value && !original.value.serviceItemId);
+const projectName = computed(() =>
+	projectOptions.value.find((item) => item.value === form.serviceItemId)?.label || "未记录",
 );
-const isCard = computed(() => form.consumeType === "会员次卡"),
+const memberName = computed(() => member.value?.name || member.value?.nickName || "未命名会员");
+const title = computed(() => (recordId.value ? "编辑消费记录" : "登记会员消费"));
+const wasCard = computed(() => !!original.value && isCardRecord(original.value));
+const showPayment = computed(() => Boolean(form.serviceItemId || original.value));
+const isAvailableLash = (item: ConsumeItem) =>
+	item.status === 1 && (item.code === "lash" || item.name === "美睫");
+const lashProject = computed(() =>
+	items.value.some((item) => item.id === form.serviceItemId && isAvailableLash(item)),
+);
+const historicalCardProject = computed(() =>
+	wasCard.value && original.value.serviceItemId === form.serviceItemId && !lashProject.value,
+);
+const allowCard = computed(() => lashProject.value || historicalCardProject.value);
+const legacyAmount = computed(() =>
+	!!original.value && !wasCard.value && original.value.receiptAmount == null,
+);
+const isCard = computed(() => allowCard.value && form.settlement === "card"),
 	availableCards = computed(() => cards.value.filter((c) => canConsume(c))),
 	selectedCard = computed(() => cards.value.find((c) => c.id === form.cardAccountId)),
 	limit = computed(() =>
 		selectedCard.value ? deductionLimit(selectedCard.value, original.value) : 0,
 	);
+const cardName = computed(() =>
+	selectedCard.value?.cardName || (historicalCardProject.value && original.value.cardName) || "会员次卡",
+);
 const validPreview = computed(
 	() => positiveTimes(form.consumeTimes) && Number(form.consumeTimes) <= limit.value,
 );
@@ -324,14 +373,27 @@ const cardOptions = computed(() =>
 			value: c.id,
 		})),
 );
+function selectProject(id: number) {
+	if (form.serviceItemId === id) return;
+	form.serviceItemId = id;
+	form.settlement = allowCard.value ? "card" : "direct";
+	if (historicalCardProject.value) {
+		form.cardAccountId = original.value.cardAccountId;
+		form.consumeTimes = String(original.value.consumeTimes ?? 1);
+	}
+	if (!recordId.value) form.receiptAmount = "";
+	error.value = "";
+}
+let shortcutCardId: number | undefined;
 async function load() {
 	loading.value = true;
 	loadError.value = "";
 	try {
 		if (!memberId.value) throw new Error("缺少会员信息，请返回会员列表选择");
-		const [m, c] = await Promise.all([
+		const [m, c, availableItems] = await Promise.all([
 			members.info({ id: memberId.value }),
 			cardsService.list({ memberId: memberId.value }),
+			itemService.enabledItems(),
 		]);
 		if (!m?.id) throw new Error("该会员已不存在");
 		member.value = m;
@@ -339,7 +401,16 @@ async function load() {
 			...card,
 			id: Number(card.id),
 		}));
+		items.value = availableItems;
 		if (!recordId.value) {
+			if (shortcutCardId && !form.serviceItemId) {
+				const lash = items.value.find(isAvailableLash);
+				if (lash) selectProject(lash.id);
+			}
+			if (!availableCards.value.some((card) => card.id === form.cardAccountId)) {
+				form.cardAccountId = !form.cardAccountId && availableCards.value.length === 1
+					? availableCards.value[0].id : undefined;
+			}
 			try {
 				const status: any = await sms.summary({ memberId: memberId.value });
 				smsReady.value = Boolean(status?.ready);
@@ -351,9 +422,15 @@ async function load() {
 			const row: any = await records.info({ id: recordId.value });
 			if (!row?.id || Number(row.memberId) !== memberId.value)
 				throw new Error("未找到该会员的消费记录");
-			original.value = { ...row, cardAccountId: Number(row.cardAccountId) || undefined };
+			original.value = {
+				...row,
+				serviceItemId: Number(row.serviceItemId) || undefined,
+				cardAccountId: Number(row.cardAccountId) || undefined,
+			};
 			Object.assign(form, {
-				consumeType: row.consumeType,
+				settlement: wasCard.value ? "card" : "direct",
+				receiptAmount: row.receiptAmount == null ? "" : String(row.receiptAmount),
+				serviceItemId: original.value.serviceItemId,
 				cardAccountId: Number(row.cardAccountId) || undefined,
 				consumeTimes: String(row.consumeTimes || 1),
 				consumeTime: dayjs(row.consumeTime).format("YYYY-MM-DD HH:mm"),
@@ -366,34 +443,46 @@ async function load() {
 		loading.value = false;
 	}
 }
+const directConsumeType = computed(() =>
+	original.value && !wasCard.value ? recordConsumeType(original.value) || otherConsumeType : otherConsumeType,
+);
 function validate() {
 	error.value = "";
 
-	if (!types.some((t) => t.value === form.consumeType)) error.value = "请选择消费类型";
+	if ((!legacyProject.value || form.serviceItemId) && !projectOptions.value.some((item) => item.value === form.serviceItemId))
+		error.value = "请选择服务项目";
 	else if (!form.consumeTime || !dayjs(form.consumeTime).isValid())
 		error.value = "请选择有效的消费时间";
-	else if (isCard.value) {
+	else if (isCard.value && historicalCardProject.value) {
+		if (form.cardAccountId !== original.value.cardAccountId ||
+			Number(form.consumeTimes) !== Number(original.value.consumeTimes ?? 1)) {
+			error.value = "此项目只能保留原次卡和扣减次数";
+		}
+	} else if (isCard.value) {
 		if (!selectedCard.value || !cardOptions.value.some((c) => c.value === form.cardAccountId))
 			error.value = "该次卡当前不可扣次，请重新选择";
 		else if (!positiveTimes(form.consumeTimes)) error.value = "扣减次数需要为大于 0 的整数";
 		else if (Number(form.consumeTimes) > limit.value)
 			error.value = "扣减次数超过可用余额，请核对";
-	}
+	} else error.value = receiptAmountError(form.receiptAmount, !legacyAmount.value);
 	return !error.value;
 }
 function review() {
-	if (saving.value || !validate()) return;
-	if (isCard.value) reviewVisible.value = true;
+	if (saving.value || success.value || !validate()) return;
+	if (isCard.value && !historicalCardProject.value) reviewVisible.value = true;
 	else save();
 }
 async function save() {
-	if (saving.value || !validate()) return;
+	if (saving.value || success.value || !validate()) return;
 	saving.value = true;
 	submittedBefore.value = limit.value;
 	try {
 		const payload = {
 			memberId: memberId.value,
-			consumeType: form.consumeType,
+			settlementMode: isCard.value ? "card" : "direct",
+			consumeType: isCard.value ? memberCardConsumeType : directConsumeType.value,
+			receiptAmount: isCard.value ? null : form.receiptAmount.trim() || undefined,
+			serviceItemId: form.serviceItemId || 0,
 			cardAccountId: isCard.value ? form.cardAccountId : null,
 			consumeTimes: isCard.value ? Number(form.consumeTimes) : null,
 			consumeTime: dayjs(form.consumeTime).format("YYYY-MM-DD HH:mm:ss"),
@@ -411,7 +500,7 @@ async function save() {
 		if (isCard.value) {
 			try {
 				const current: any[] = await cardsService.list({ memberId: memberId.value });
-				const saved = current.find((c) => c.id === form.cardAccountId);
+				const saved = current.find((c) => Number(c.id) === form.cardAccountId);
 				resultRemain.value = saved ? Number(saved.remainTimes) : null;
 			} catch {
 				resultRemain.value = null;
@@ -431,14 +520,7 @@ function step(delta: number) {
 function changeMember() {
 	router.push({
 		path: "/pages/index/member-select",
-		query: { purpose: "deduct" },
-		mode: "redirectTo",
-	});
-}
-function continueDeduction() {
-	router.push({
-		path: "/pages/index/member-select",
-		query: { purpose: "deduct" },
+		query: { purpose: "consume" },
 		mode: "redirectTo",
 	});
 }
@@ -464,8 +546,8 @@ onLoad((q) => {
 		});
 		return;
 	}
-	if (q?.type === "other") form.consumeType = "抖音新客福利";
-	form.cardAccountId = Number(q?.cardId) || undefined;
+	shortcutCardId = Number(q?.cardId) || undefined;
+	form.cardAccountId = shortcutCardId;
 	load();
 });
 </script>

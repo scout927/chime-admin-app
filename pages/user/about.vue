@@ -34,22 +34,26 @@ const docs = [
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	padding: 70rpx 0;
+	padding: 24rpx 0 40rpx;
 	image {
-		width: 170rpx;
-		height: 170rpx;
-		margin-bottom: 30rpx;
+		width: 112rpx;
+		height: 112rpx;
+		box-sizing: border-box;
+		padding: 14rpx;
+		border-radius: 32rpx;
+		background: var(--qm-surface);
+		margin-bottom: 18rpx;
 	}
 	text {
-		font-size: 46rpx;
-		letter-spacing: 10rpx;
-		color: #98866b;
+		font-size: 38rpx;
+		font-weight: 650;
+		color: var(--qm-ink);
 	}
 	text + text {
 		font-size: 24rpx;
-		letter-spacing: 5rpx;
-		color: #615e6a;
-		margin-top: 16rpx;
+		font-weight: 400;
+		color: var(--qm-muted);
+		margin-top: 6rpx;
 	}
 }
 .about-copy {
